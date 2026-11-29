@@ -1,0 +1,33 @@
+{
+  "welcome": "Welcome to David Studio",
+  "language": "Tour language",
+  "progress": "Step {{current}} of {{total}}",
+  "back": "Back",
+  "next": "Next",
+  "skip": "Skip tour",
+  "finish": "Finish tour",
+  "saving": "Saving…",
+  "retry": "Retry",
+  "loadError": "We couldn’t load your tour preferences. Try again when you’re connected.",
+  "saveError": "Your tour completion hasn’t been saved. Please retry; this tour will stay open until it is saved.",
+  "languageError": "We couldn’t change the language. Please try the language button again.",
+  "targetUnavailable": "This area isn’t visible on this screen. You can keep exploring the tour without leaving your current work.",
+  "steps": {
+    "create": {
+      "title": "Start a new project",
+      "description": "Choose Create project to organize your next movie recap, dubbing project, or video edit. This tour won’t create anything or change your work."
+    },
+    "projects": {
+      "title": "Your projects, in one place",
+      "description": "Find your saved projects here. Open a project to continue your draft, or use its menu to organize it. Your projects are private to your account."
+    },
+    "editor": {
+      "title": "Make the workspace yours",
+      "description": "The editor holds your project’s timeline, captions, audio settings, and preview. Draft changes are saved automatically; switching languages keeps your work in place."
+    },
+    "export": {
+      "title": "Know what’s available",
+      "description": "The export area is where future output options will live. Upload private originals and preview supported media inside a project; AI generation and rendering are not available yet. Nothing is uploaded or rendered during this tour."
+    }
+  }
+}

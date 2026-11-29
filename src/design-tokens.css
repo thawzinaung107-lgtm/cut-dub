@@ -1,0 +1,13 @@
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:400;font-display:swap;src:url('/fonts/plus-jakarta-sans-latin-400-normal.woff2') format('woff2')}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:700;font-display:swap;src:url('/fonts/plus-jakarta-sans-latin-700-normal.woff2') format('woff2')}
+@font-face{font-family:Padauk;font-style:normal;font-weight:400;font-display:swap;src:url('/fonts/padauk-myanmar-400-normal.woff2') format('woff2');unicode-range:U+1000-109F,U+A9E0-A9FF,U+AA60-AA7F}
+@font-face{font-family:Padauk;font-style:normal;font-weight:700;font-display:swap;src:url('/fonts/padauk-myanmar-700-normal.woff2') format('woff2');unicode-range:U+1000-109F,U+A9E0-A9FF,U+AA60-AA7F}
+:root{
+--color-white:#fff;--color-ink:#111;--color-brand:#55cff7;--color-brand-soft:#e9f9ff;--color-text-muted:#525b65;--color-border:#d9e0e5;--color-surface-muted:#f5f7f8;--color-error:#a11616;--color-success:#17623c;--color-warning:#805100;
+--surface:var(--color-white);--surface-raised:var(--color-white);--surface-muted:var(--color-surface-muted);--text-primary:var(--color-ink);--text-secondary:var(--color-text-muted);--border:var(--color-border);--accent:var(--color-brand);--accent-soft:var(--color-brand-soft);--danger:var(--color-error);
+--font-en:'Plus Jakarta Sans',Padauk,system-ui,sans-serif;--font-my:Padauk,'Plus Jakarta Sans','Myanmar Sans Pro',sans-serif;--font-body:var(--font-en);--text-xs:.75rem;--text-sm:.875rem;--text-base:1rem;--text-lg:1.25rem;--text-xl:1.75rem;--line-body:1.6;
+--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;--space-10:40px;
+--radius-sm:6px;--radius-md:10px;--radius-lg:16px;--radius-pill:999px;--shadow-sm:0 2px 8px #11111108;--shadow-dialog:0 16px 56px #11111124;--border-width:1px;--motion-fast:120ms;--motion-normal:180ms;--motion-slow:280ms;
+--breakpoint-mobile:640px;--breakpoint-tablet:900px;--breakpoint-laptop:1280px;--sidebar-width:208px;--bottom-nav-height:72px
+}
+html:lang(my){--font-body:var(--font-my);--line-body:1.75}html:lang(my) *{letter-spacing:normal!important}

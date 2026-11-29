@@ -1,0 +1,22 @@
+Cap & Dub Phase 2D generated test media
+
+playable.webm is an original 160x90 VP8/WebM recording generated for this project
+from a browser canvas: alternating cyan/black background and a moving white
+rectangle. It contains no customer content, external images, music, or speech.
+Duration observed in Chromium: 2.225699 seconds. SHA-256:
+f57c6a15023516f512933d8f86ab9811dd986921559fd1d44738eb3a102d1d06
+
+To the extent copyright exists, the generated fixture is dedicated to the public
+domain under CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+
+scripts/create-media-fixtures.mjs creates an ignored 65 MiB derivative with an
+EBML Void element for real multipart uploads. It preserves the visible recording
+and requires neither FFmpeg nor FFprobe. The large fixture is generated locally,
+not committed. Both fixtures were observed playing and seeking in Chromium.
+
+Phase 3A tests generate tiny solid-color video and mathematical sine-wave audio
+using FFmpeg lavfi, including rotated, variable-frame-rate and multi-audio
+derivatives. These contain no customer content, external imagery, music or speech.
+The project dedicates any rights in these generated test fixtures to CC0 1.0
+Universal, as above. Generated binaries remain temporary/ignored; FFmpeg's own
+software licensing is separate from this generated-content dedication.

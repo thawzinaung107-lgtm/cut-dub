@@ -1,0 +1,8 @@
+abi <abi/4.0>,
+include <tunables/global>
+
+# Only the root-installed project launcher may create its private user namespace.
+# This is not a decoder MAC policy: bubblewrap supplies filesystem/network isolation.
+profile capdub-phase3a-bwrap /usr/local/libexec/capdub-phase3a-bwrap flags=(unconfined) {
+  userns,
+}

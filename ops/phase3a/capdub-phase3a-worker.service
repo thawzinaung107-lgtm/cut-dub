@@ -1,0 +1,43 @@
+[Unit]
+Description=Cap and Dub Phase 3A isolated development media worker
+After=network.target docker.service
+
+[Service]
+Type=simple
+User=capdub-media
+Group=capdub-media
+WorkingDirectory=/opt/capdub-phase3a
+EnvironmentFile=/etc/capdub-phase3a/worker.env
+Environment=NODE_OPTIONS=--max-old-space-size=1024
+ExecStart=/usr/bin/node --import tsx server/processing/index.ts
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadWritePaths=/var/lib/capdub-phase3a
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+MemoryHigh=1610612736
+MemoryMax=2147483648
+MemorySwapMax=0
+CPUQuota=150%
+TasksMax=64
+LimitNOFILE=256
+
+[Install]
+WantedBy=multi-user.target

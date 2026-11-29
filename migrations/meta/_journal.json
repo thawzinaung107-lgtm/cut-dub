@@ -1,0 +1,76 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795726257124,
+      "tag": "0000_initial_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795750772201,
+      "tag": "0001_gorgeous_paibok",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795761702258,
+      "tag": "0002_welcome_tour_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795807865382,
+      "tag": "0003_phase2d_media_storage",
+      "breakpoints": true
+    }
+    ,{
+      "idx": 4,
+      "version": "7",
+      "when": 1795852800000,
+      "tag": "0004_phase3a_processing",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795852900000,
+      "tag": "0005_phase3b_media_intelligence",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795853000000,
+      "tag": "0006_phase3c_pipeline_workflow",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795853100000,
+      "tag": "0007_phase4a_ai_providers",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795853200000,
+      "tag": "0008_phase4b_transcription",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795853300000,
+      "tag": "0009_phase4b_transcription_accounting",
+      "breakpoints": true
+    }
+  ]
+}

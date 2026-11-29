@@ -1,0 +1,25 @@
+services:
+  redis:
+    image: redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    container_name: capdub-phase3a-redis
+    user: redis
+    command: [redis-server, /usr/local/etc/redis/redis.conf]
+    ports: ["127.0.0.1:6386:6379"]
+    volumes:
+      - redis-data:/data
+      - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 10s
+      timeout: 2s
+      retries: 3
+volumes:
+  redis-data:
+    external: true
+    name: capdub-phase3a-redis-data
