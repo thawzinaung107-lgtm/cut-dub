@@ -1,13 +1,17 @@
+import type { PoolClient } from 'pg'
+import { z } from 'zod'
 import { pool } from '../../db/client.js'
 import {
   aiGenerateRequestSchema, aiGenerateResultSchema, aiPurposeCapability, formatUsd,
-  type AiGenerateRequest, type AiGenerateResult, type AiProtocol, type AiPurpose, type AiUsage,
+  isTranslationProtocol, type AiGenerateRequest, type AiGenerateResult, type AiProtocol, type AiPurpose, type AiUsage, type TranslationProtocol,
 } from '../../shared/ai.js'
 import { getAiConfig } from './config.js'
 import { adapterFor, AiAdapterError, newCorrelationId, type AdapterContext } from './adapters.js'
 import { getDestinationPolicy } from './destination.js'
 import { getProviderRow } from './service.js'
 import { CredentialError, decryptCredential, getCredentialKeys } from './credentials.js'
+import { TRANSLATION_ADAPTER_VERSION, TRANSLATION_CONTRACT_VERSION, TRANSLATION_PROMPT_VERSION, type TranslationSourceSegment } from '../../shared/translation.js'
+import { createTranslationAdapter, type TranslationCallOptions, type TranslationResult } from './translation-adapters.js'
 
 export class AiGatewayError extends Error {
   constructor(public readonly code: string, public readonly retryable: boolean, public readonly status: 400 | 404 | 409 | 429 | 503 = 503) { super(code); this.name = 'AiGatewayError' }
@@ -99,7 +103,7 @@ export async function generateText(ownerId: string | null, rawRequest: unknown, 
   const parsed = aiGenerateRequestSchema.safeParse(rawRequest)
   if (!parsed.success) throw new AiGatewayError('AI_REQUEST_INVALID', false, 400)
   const request = parsed.data
-  if (aiPurposeCapability[request.purpose] === 'speech_to_text') throw new AiGatewayError('AI_CAPABILITY_NOT_IMPLEMENTED', false, 503)
+  if (['speech_to_text', 'translation'].includes(aiPurposeCapability[request.purpose])) throw new AiGatewayError('AI_CAPABILITY_NOT_IMPLEMENTED', false, 503)
   const config = getAiConfig()
   if (config.killSwitch) throw new AiGatewayError('AI_PROVIDER_DISABLED', false, 503)
   await assertBudget(ownerId)
@@ -162,4 +166,90 @@ export async function routePreview(purpose: AiPurpose) {
     throw error
   })
   return models.map((model) => ({ providerId: model.provider_id, providerName: model.provider_name, modelId: model.model_id, protocol: model.protocol, capabilities: model.capabilities }))
+}
+
+/** Non-secret execution and price snapshot persisted by the durable translation run. */
+export interface TranslationProviderSnapshot {
+  providerId: string; provider: string; modelRecordId: string; model: string; protocol: TranslationProtocol
+  baseUrl: string; requestTimeoutMs: number; contextWindow: number; maxOutputTokens: number
+  input_cost_per_million: string; output_cost_per_million: string
+  pricingCurrency: 'USD'; pricingUnit: 'per_million_tokens'
+  contractVersion: number; adapterVersion: number; promptVersion: number
+}
+interface TranslationExecutionRow extends ModelExecution {
+  context_window: number | null; max_output_tokens: number | null
+  pricing_currency: string | null; pricing_unit: string | null
+}
+const translationSnapshotSchema = z.object({
+  providerId: z.string().uuid(), provider: z.string().min(1), modelRecordId: z.string().uuid(), model: z.string().min(1),
+  protocol: z.enum(['openai_chat', 'mock']), baseUrl: z.string().url(), requestTimeoutMs: z.number().int().positive(),
+  contextWindow: z.number().int().positive().safe(), maxOutputTokens: z.number().int().positive().max(200_000),
+  input_cost_per_million: z.string().regex(/^\d{1,12}(?:\.\d{1,6})?$/), output_cost_per_million: z.string().regex(/^\d{1,12}(?:\.\d{1,6})?$/),
+  pricingCurrency: z.literal('USD'), pricingUnit: z.literal('per_million_tokens'),
+  contractVersion: z.literal(TRANSLATION_CONTRACT_VERSION), adapterVersion: z.literal(TRANSLATION_ADAPTER_VERSION), promptVersion: z.literal(TRANSLATION_PROMPT_VERSION),
+}).strict().refine((value) => value.maxOutputTokens < value.contextWindow)
+
+/** Resolve only the enabled primary. Pinned execution never consults routing or chooses a fallback. */
+export async function resolveTranslationProvider(client?: PoolClient, pinned?: TranslationProviderSnapshot): Promise<TranslationProviderSnapshot> {
+  if (getAiConfig().killSwitch) throw new AiGatewayError('AI_PROVIDER_DISABLED', false)
+  const db = client ?? pool
+  let modelRecordId: string
+  if (pinned) {
+    if (!translationSnapshotSchema.safeParse(pinned).success) throw new AiGatewayError('AI_REQUEST_INVALID', false, 400)
+    modelRecordId = pinned.modelRecordId
+  } else {
+    const { rows: [route] } = await db.query<RouteRow>("SELECT * FROM ai_capability_routes WHERE purpose='translation' AND enabled=true")
+    if (!route?.primary_model_id) throw new AiGatewayError('AI_ROUTE_UNAVAILABLE', false)
+    modelRecordId = route.primary_model_id
+  }
+  const { rows: [model] } = await db.query<TranslationExecutionRow>(`SELECT m.id,m.model_id,m.display_name,m.capabilities,m.context_window,m.max_output_tokens,m.enabled,
+    m.input_cost_per_million,m.output_cost_per_million,m.pricing_currency,m.pricing_unit,
+    p.id AS provider_id,p.name AS provider_name,p.protocol,p.base_url,p.enabled AS provider_enabled,p.credential_ciphertext,p.request_timeout_ms,p.max_retries
+    FROM ai_models m JOIN ai_providers p ON p.id=m.provider_id WHERE m.id=$1`, [modelRecordId])
+  if (!model) throw new AiGatewayError('AI_ROUTE_UNAVAILABLE', false)
+  if (!model.provider_enabled) throw new AiGatewayError('AI_PROVIDER_DISABLED', false)
+  if (!model.enabled) throw new AiGatewayError('AI_MODEL_DISABLED', false)
+  if (!model.capabilities.includes('translation') || !isTranslationProtocol(model.protocol)) throw new AiGatewayError('AI_CAPABILITY_UNSUPPORTED', false)
+  if (pinned && (model.provider_id !== pinned.providerId || model.model_id !== pinned.model || model.protocol !== pinned.protocol || model.base_url !== pinned.baseUrl)) throw new AiGatewayError('TRANSLATION_PROVIDER_CHANGED', false, 409)
+  if (model.protocol !== 'mock') {
+    if (!model.credential_ciphertext) throw new AiGatewayError('AI_CREDENTIAL_UNAVAILABLE', false)
+    try { decryptCredential(model.credential_ciphertext, getCredentialKeys()) } catch { throw new AiGatewayError('AI_CREDENTIAL_UNAVAILABLE', false) }
+  }
+  if (pinned) return pinned
+  if (model.pricing_currency !== 'USD' || model.pricing_unit !== 'per_million_tokens' || model.input_cost_per_million === null || model.output_cost_per_million === null) throw new AiGatewayError('AI_PRICING_REQUIRED', false)
+  const snapshot = translationSnapshotSchema.safeParse({
+    providerId: model.provider_id, provider: model.provider_name, modelRecordId: model.id, model: model.model_id, protocol: model.protocol,
+    baseUrl: model.base_url, requestTimeoutMs: model.request_timeout_ms, contextWindow: model.context_window, maxOutputTokens: model.max_output_tokens,
+    input_cost_per_million: model.input_cost_per_million, output_cost_per_million: model.output_cost_per_million,
+    pricingCurrency: model.pricing_currency, pricingUnit: model.pricing_unit,
+    contractVersion: TRANSLATION_CONTRACT_VERSION, adapterVersion: TRANSLATION_ADAPTER_VERSION, promptVersion: TRANSLATION_PROMPT_VERSION,
+  })
+  if (!snapshot.success) throw new AiGatewayError('TRANSLATION_PROVIDER_LIMIT', false)
+  return snapshot.data
+}
+
+/** One admitted batch, exactly one adapter invocation: accounting and durable retry belong to the domain. */
+export async function executeTranslationBatch(input: {
+  provider: TranslationProviderSnapshot; sourceLanguage: string; targetLanguage: string
+  segments: readonly TranslationSourceSegment[]; signal?: AbortSignal; correlationId?: string
+  fetchImpl?: typeof fetch
+}): Promise<TranslationResult> {
+  const admitted = await resolveTranslationProvider(undefined, input.provider)
+  // Fetch credentials afresh, but never replace the admitted provider, model, endpoint or limits.
+  const current = await getProviderRow(admitted.providerId)
+  if (getAiConfig().killSwitch || !current.enabled) throw new AiGatewayError('AI_PROVIDER_DISABLED', false)
+  if (current.protocol !== admitted.protocol || current.base_url !== admitted.baseUrl) throw new AiGatewayError('TRANSLATION_PROVIDER_CHANGED', false, 409)
+  let apiKey = ''
+  if (admitted.protocol !== 'mock') {
+    try { apiKey = current.credential_ciphertext ? decryptCredential(current.credential_ciphertext, getCredentialKeys()) : '' } catch { throw new AiGatewayError('AI_CREDENTIAL_UNAVAILABLE', false) }
+    if (!apiKey) throw new AiGatewayError('AI_CREDENTIAL_UNAVAILABLE', false)
+  }
+  const config = getAiConfig()
+  const adapter = createTranslationAdapter({
+    protocol: admitted.protocol, baseUrl: admitted.baseUrl, apiKey, modelId: admitted.model,
+    contextWindow: admitted.contextWindow, maxOutputTokens: admitted.maxOutputTokens,
+    requestTimeoutMs: admitted.requestTimeoutMs, maxResponseBytes: config.maxResponseBytes, destinationPolicy: getDestinationPolicy(),
+  })
+  const options: TranslationCallOptions = { signal: input.signal, correlationId: input.correlationId, maxRequestMs: config.maxRequestMs, maxResponseBytes: config.maxResponseBytes, fetchImpl: input.fetchImpl }
+  return adapter.translate({ sourceLanguage: input.sourceLanguage, targetLanguage: input.targetLanguage, segments: input.segments }, options)
 }

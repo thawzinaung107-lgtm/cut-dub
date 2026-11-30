@@ -49,7 +49,11 @@ async function spentMicros(client: PoolClient, ownerId: string | null, sinceHour
 /** Reservations still in flight count against the guard: money already committed but not yet spent. */
 async function reservedMicros(client: PoolClient, ownerId: string | null): Promise<bigint> {
   const { rows: [row] } = await client.query<{ total: string | null }>(
-    "SELECT coalesce(sum(reserved_micros),0)::text AS total FROM transcription_budget_reservations WHERE ($1::uuid IS NULL OR owner_id=$1) AND state='reserved'", [ownerId])
+    `SELECT coalesce(sum(reserved_micros),0)::text AS total FROM (
+       SELECT owner_id,reserved_micros FROM transcription_budget_reservations WHERE state='reserved'
+       UNION ALL
+       SELECT owner_id,reserved_micros FROM translation_budget_reservations WHERE state='reserved'
+     ) reservations WHERE ($1::uuid IS NULL OR owner_id=$1)`, [ownerId])
   return BigInt(row.total ?? '0')
 }
 

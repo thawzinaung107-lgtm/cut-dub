@@ -59,11 +59,11 @@ export function getAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
  * families: a transcription protocol never claims a text capability and vice versa.
  */
 export const PROTOCOL_CAPABILITIES: Readonly<Record<AiProtocol, readonly AiCapability[]>> = Object.freeze({
-  openai_chat: ['text_generation', 'structured_json'],
+  openai_chat: ['text_generation', 'structured_json', 'translation'],
   openai_responses: ['text_generation', 'structured_json'],
   gemini: [],
   elevenlabs: [],
-  mock: ['text_generation', 'structured_json'],
+  mock: ['text_generation', 'structured_json', 'translation'],
   openai_transcriptions: ['speech_to_text'],
   openai_compatible_transcriptions: ['speech_to_text'],
   elevenlabs_transcriptions: ['speech_to_text'],

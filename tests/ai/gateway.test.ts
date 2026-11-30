@@ -198,10 +198,10 @@ describe('AI gateway execution with the deterministic mock provider', () => {
   it('validates structured output against the request schema and rejects invalid JSON', async () => {
     const created = await routed()
     const schema = { type: 'object', properties: { answer: { type: 'string' } } }
-    // An unrouted purpose must refuse rather than silently fall back to a different capability.
+    // Translation executes only through its durable domain, never the request/response generator.
     const unrouted = await call(superAdmin, 'POST', '/api/v1/ai/generate', { purpose: 'translation', messages: [{ role: 'user', content: 'give json' }] })
     expect(unrouted.statusCode).toBe(503)
-    expect(unrouted.json().error).toBe('AI_ROUTE_UNAVAILABLE')
+    expect(unrouted.json().error).toBe('AI_CAPABILITY_NOT_IMPLEMENTED')
     // Route the model this test created: an unfiltered list could pick up a model from another run
     // whose credential was encrypted with a key this process does not hold.
     await call(superAdmin, 'PUT', '/api/v1/admin/ai/routes', { purpose: 'structured_extraction', primaryModelId: created.model.id })

@@ -2,7 +2,7 @@
 
 ## Phase gates
 
-Current approved development scope is Phase 3A only, continuing verified Phase 2D checkpoint `876ec381dcf32f028ce87eb800a40be52ba30b34`. It adds secure durable queue/worker foundations and real media probing. Phase 3B, AI, rendering, billing and production deployment require new approval. Each phase requires executed evidence, not implementation-only claims.
+Current approved development scope is Phase 4C — Translation engine, following the delivered Phase 4A gateway and Phase 4B transcription engine. Approval is limited to translation, its tests and documentation. Stop before recap generation, voice synthesis/dubbing, rendering, billing or production deployment. Each phase requires executed evidence, not implementation-only claims.
 
 ## Priority model
 
@@ -213,3 +213,11 @@ Rollback boundary: `rollback/phase-3c-before-4a`. Retain migration `0007`, all e
 ## Phase 4B — transcription engine
 
 Implemented in `feat/phase-4b-transcription`, base checkpoint `b08a2dd` followed by completion repairs: real STT wire adapters, durable asynchronous runs/chunks/outbox, bounded private PCM slices, timestamp normalization, deterministic conservative merging, immutable manual revisions, exports and bilingual Transcript Studio. Completed verification and material limitations are in `PHASE_4B_REPORT.md`; commercial accuracy/cost verification remains pending. Rollback boundary is `rollback/phase-4a-before-4b` (`2671f14`), retaining migrations and media. Stop after Phase 4B: visual AI, recap, translation, voice, dubbing, rendering, billing and production deployment require separate approval.
+
+## Phase 4C — Translation engine
+
+Delivered on `feat/phase-4c-translation`: generic-language translation of a completed transcript's selected immutable revision, source/target metadata and pinned provider/model/contract/adapter/prompt provenance; dedicated gateway chat-completions and deterministic mock adapters; additive `0010_phase4c_translation.sql`; fenced durable runs/batches/attempts/outbox, bounded segment calls, conservative identity merge and unknown-outcome handling; reserve-before-call/reconcile-after-completion internal accounting; immutable machine revision 1 and optimistic text-only human revisions; selected-revision SRT/VTT exports; and bilingual EN/MY Transcript Studio translation controls, source/translation comparison, revision viewing, editing and download.
+
+Acceptance evidence and known limitations are recorded in `PHASE_4C_REPORT.md`; module boundaries, API, configuration and recovery policy are in `TRANSLATION_ARCHITECTURE.md`. Repeated job keys and semantic execution aliases reuse durable work, accounting links and revisions. Provider failures use stable localized error codes. Every translated segment retains its source identity, count, order and exact integer-microsecond start/end timings. Human edits are available before any render integration; no render consumer is introduced.
+
+Stop boundary: Phase 4C only. No visual AI, recap generation, voice synthesis, dubbing, Remotion, final rendering, billing, payments, production deployment, service restart, commit or push is included. Verification uses synthetic mock providers only; no commercial translation-quality/cost claim. Roll back by application version while retaining migration 0010, source media, revisions, attempts and accounting records.

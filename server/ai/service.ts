@@ -5,7 +5,7 @@ import {
   AI_MODEL_ID_LIMITS, AI_NAME_LIMITS, PROVIDER_BASE_URL_LIMITS, PROTOCOL_CAPABILITIES,
 } from './config.js'
 import {
-  CAPABILITIES, aiCapabilitySchema, aiProtocolSchema, aiPurposeCapability, aiPurposeSchema,
+  CAPABILITIES, aiCapabilitySchema, aiProtocolSchema, aiPurposeCapability, aiPurposeSchema, isTranslationProtocol,
   type AiCapability, type AiModelDto, type AiProviderDto, type AiProtocol, type AiRouteDto, type ProviderHealth,
 } from '../../shared/ai.js'
 import { CredentialError, credentialMask, decryptCredential, encryptCredential, getCredentialKeys } from './credentials.js'
@@ -153,6 +153,10 @@ export async function updateProvider(actorId: string, id: string, body: unknown)
   const input = providerUpdateSchema.parse(body)
   return tx(async (client) => {
     const current = await lockedProvider(client, id)
+    if (input.protocol && !isTranslationProtocol(input.protocol)) {
+      const { rows } = await client.query<{ id: string }>("SELECT id FROM ai_models WHERE provider_id=$1 AND 'translation'=ANY(capabilities) LIMIT 1", [id])
+      if (rows.length) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
+    }
     if (input.baseUrl) validateBaseUrl(input.baseUrl, input.protocol ?? current.protocol)
     const fields: string[] = [], values: unknown[] = []
     const set = (column: string, value: unknown) => { values.push(value); fields.push(`${column}=$${values.length}`) }
@@ -227,7 +231,8 @@ export async function createModel(actorId: string, providerId: string, body: unk
   const input = modelCreateSchema.parse(body)
   validateCapabilitiesForProtocol(input.capabilities)
   return tx(async (client) => {
-    await lockedProvider(client, providerId)
+    const provider = await lockedProvider(client, providerId)
+    validateCapabilitiesForProtocol(input.capabilities, provider.protocol)
     const { rows: [row] } = await client.query<ModelRow>(`INSERT INTO ai_models(provider_id,model_id,display_name,capabilities,context_window,max_output_tokens,input_cost_per_million,output_cost_per_million,pricing_currency,pricing_unit,audio_cost_per_minute,supported_languages,supported_audio_formats,max_audio_bytes,max_audio_seconds,timestamp_granularity,supports_language_detection,supports_diarization,priority,enabled)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING *`, [providerId, input.modelId, input.displayName, input.capabilities, input.contextWindow, input.maxOutputTokens, input.inputCostPerMillion, input.outputCostPerMillion, input.pricingCurrency, input.pricingUnit, input.audioCostPerMinute, input.supportedLanguages, input.supportedAudioFormats, input.maxAudioBytes, input.maxAudioSeconds, input.timestampGranularity, input.supportsLanguageDetection, input.supportsDiarization, input.priority, input.enabled])
     await audit(client, providerId, row.id, actorId, 'model_created', { modelId: row.model_id, capabilities: row.capabilities })
@@ -236,9 +241,10 @@ export async function createModel(actorId: string, providerId: string, body: unk
 }
 
 /** Capabilities must be ones the configured protocol can actually execute; nothing is implied. */
-export function validateCapabilitiesForProtocol(capabilities: AiCapability[]) {
+export function validateCapabilitiesForProtocol(capabilities: AiCapability[], protocol?: AiProtocol) {
   if (!capabilities.length) return
   for (const capability of capabilities) if (!CAPABILITIES.includes(capability)) throw new AiAdminError(400, 'INVALID_AI_REQUEST')
+  if (capabilities.includes('translation') && protocol !== undefined && !isTranslationProtocol(protocol)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
 }
 
 export async function updateModel(actorId: string, modelRecordId: string, body: unknown): Promise<AiModelDto> {
@@ -247,6 +253,8 @@ export async function updateModel(actorId: string, modelRecordId: string, body: 
   return tx(async (client) => {
     const { rows: [current] } = await client.query<ModelRow>('SELECT * FROM ai_models WHERE id=$1 FOR UPDATE', [modelRecordId])
     if (!current) throw new AiAdminError(404, 'AI_MODEL_NOT_FOUND')
+    const provider = await lockedProvider(client, current.provider_id)
+    validateCapabilitiesForProtocol(input.capabilities ?? current.capabilities, provider.protocol)
     const fields: string[] = [], values: unknown[] = []
     const set = (column: string, value: unknown) => { values.push(value); fields.push(`${column}=$${values.length}`) }
     for (const [key, column] of [['modelId', 'model_id'], ['displayName', 'display_name'], ['capabilities', 'capabilities'], ['contextWindow', 'context_window'], ['maxOutputTokens', 'max_output_tokens'], ['inputCostPerMillion', 'input_cost_per_million'], ['outputCostPerMillion', 'output_cost_per_million'], ['pricingCurrency', 'pricing_currency'], ['pricingUnit', 'pricing_unit'], ['audioCostPerMinute', 'audio_cost_per_minute'], ['supportedLanguages', 'supported_languages'], ['supportedAudioFormats', 'supported_audio_formats'], ['maxAudioBytes', 'max_audio_bytes'], ['maxAudioSeconds', 'max_audio_seconds'], ['timestampGranularity', 'timestamp_granularity'], ['supportsLanguageDetection', 'supports_language_detection'], ['supportsDiarization', 'supports_diarization'], ['priority', 'priority'], ['enabled', 'enabled']] as const) {
@@ -290,9 +298,10 @@ export async function setRoute(actorId: string, body: unknown): Promise<AiRouteD
 }
 
 async function assertModelCapability(client: PoolClient, modelRecordId: string, capability: AiCapability) {
-  const { rows: [model] } = await client.query<{ capabilities: AiCapability[]; protocol: 'openai_chat' | 'openai_responses' | 'gemini' | 'elevenlabs' | 'mock' }>('SELECT m.capabilities,p.protocol FROM ai_models m JOIN ai_providers p ON p.id=m.provider_id WHERE m.id=$1', [modelRecordId])
+  const { rows: [model] } = await client.query<{ capabilities: AiCapability[]; protocol: AiProtocol }>('SELECT m.capabilities,p.protocol FROM ai_models m JOIN ai_providers p ON p.id=m.provider_id WHERE m.id=$1', [modelRecordId])
   if (!model) throw new AiAdminError(404, 'AI_MODEL_NOT_FOUND')
   if (!model.capabilities.includes(capability)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
+  if (capability === 'translation' && !isTranslationProtocol(model.protocol)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
   // Routing never claims a capability the protocol cannot execute.
   if (PROTOCOL_CAPABILITIES[model.protocol].length && !PROTOCOL_CAPABILITIES[model.protocol].includes(capability)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
 }

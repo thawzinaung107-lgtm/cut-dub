@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import './Workspace.css'
 import TranscriptStudio, { type TranscriptSegment as StudioSegment, type TranscriptStudioStatus } from './TranscriptStudio'
+import TranslationPanel from './TranslationPanel'
 import { mediaApi, type Asset } from '../lib/media'
 import { pipelineApi } from '../lib/pipeline'
 import { transcriptionApi, transcriptionErrorCode, type TranscriptionEstimate, type TranscriptSegment, type TranscriptVersion, type TranscriptionRun } from '../lib/transcription'
@@ -58,6 +59,7 @@ export default function TranscriptWorkspace({ projectId, onExit }: Props) {
   const [source, setSource] = useState<{ url: string; expiresAt: number } | null>(null)
   const [versions, setVersions] = useState<TranscriptVersion[]>([])
   const [activeVersion, setActiveVersion] = useState<number | undefined>(undefined)
+  const [viewedVersion, setViewedVersion] = useState<number | undefined>(undefined)
   const [segments, setSegments] = useState<TranscriptSegment[]>([])
   const [segmentsLoading, setSegmentsLoading] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -117,10 +119,10 @@ export default function TranscriptWorkspace({ projectId, onExit }: Props) {
     const runId = run?.id
     if (!runId) { setSegments([]); setVersions([]); return () => controller.abort() }
     void loadVersions(runId, controller.signal).catch(() => undefined)
-    if (activeVersionId) void loadSegments(runId, controller.signal).catch((cause) => { if (!controller.signal.aborted) setError(transcriptionErrorCode(cause)) })
+    if (activeVersionId) void loadSegments(runId, controller.signal, viewedVersion).catch((cause) => { if (!controller.signal.aborted) setError(transcriptionErrorCode(cause)) })
     else setSegments([])
     return () => controller.abort()
-  }, [run?.id, activeVersionId, loadSegments, loadVersions])
+  }, [run?.id, activeVersionId, viewedVersion, loadSegments, loadVersions])
 
   // Poll only while the run can still change, and fall back to the full read when the lightweight
   // progress endpoint is unavailable — a transport failure must not look like a lost transcript.
@@ -229,11 +231,13 @@ export default function TranscriptWorkspace({ projectId, onExit }: Props) {
   async function saveSegment(edited: StudioSegment) {
     if (!run) return
     setError(''); setNotice('')
-    const expectedRevision = segments.find((segment) => segment.id === edited.id)?.revision
+    const expectedRevision = segments.find((segment) => segment.id === edited.id)?.revision ?? undefined
     const controller = new AbortController()
     try {
-      await transcriptionApi.edit(run.id, edited.id, { text: edited.text, startUs: Math.round(edited.start * 1_000_000), endUs: Math.round(edited.end * 1_000_000), ...(expectedRevision === undefined ? {} : { expectedRevision }) }, controller.signal)
+      const result = await transcriptionApi.edit(run.id, edited.id, { text: edited.text, startUs: Math.round(edited.start * 1_000_000), endUs: Math.round(edited.end * 1_000_000), ...(expectedRevision === undefined ? {} : { expectedRevision }) }, controller.signal)
+      setRun((current) => current?.id === run.id ? { ...current, activeVersionId: result.version.id } : current)
       setNotice('saved')
+      setViewedVersion(undefined)
       await loadVersions(run.id, controller.signal)
     } catch (cause) { setError(transcriptionErrorCode(cause)) }
     finally {
@@ -247,9 +251,11 @@ export default function TranscriptWorkspace({ projectId, onExit }: Props) {
     setBusy(true); setError(''); setNotice('')
     const controller = new AbortController()
     try {
-      await transcriptionApi.restore(run.id, versionId, controller.signal)
+      const result = await transcriptionApi.restore(run.id, versionId, controller.signal)
+      setRun((current) => current?.id === run.id ? { ...current, activeVersionId: result.version.id } : current)
       setHistoryOpen(false)
       setNotice('restored')
+      setViewedVersion(undefined)
       await loadVersions(run.id, controller.signal)
       await loadSegments(run.id, controller.signal)
     } catch (cause) { setError(transcriptionErrorCode(cause)) }
@@ -305,6 +311,7 @@ export default function TranscriptWorkspace({ projectId, onExit }: Props) {
         {run.state === 'cancelling' && <span>{t('cancelling')}</span>}
         {run.state === 'outcome_unknown' && <span>{t('outcomeUnknown')}</span>}
         <button className="project-secondary" onClick={() => setHistoryOpen(true)}>{t('versions')}</button>
+        {versions.length > 0 && <label>{t('versions')} <select data-testid="transcript-source-version" aria-label={t('versions')} value={activeVersion ?? ''} disabled={segmentsLoading || busy} onChange={(event) => setViewedVersion(Number(event.target.value))}>{versions.map((version) => <option key={version.id} value={version.version}>{t('versionNumber', { version: version.version })}{version.id === activeVersionId ? ` · ${t('versionActive')}` : ''}</option>)}</select></label>}
         {EXPORT_FORMATS.map((format) => <button key={format} className="project-secondary" disabled={activeVersionId === null || segmentsLoading} onClick={() => void download(format)}>{t(`formats.${format}`)}</button>)}
         {original && activeVersionId !== original.id && <button className="project-secondary" disabled={busy} onClick={() => void restore(original.id)}>{t('restoreOriginal')}</button>}
         {run.state === 'cancelled' && <button className="project-secondary" disabled={busy} onClick={() => void act('resume')}>{t('resume')}</button>}
@@ -347,10 +354,11 @@ export default function TranscriptWorkspace({ projectId, onExit }: Props) {
         onStart={run === null ? () => void startRun() : undefined}
         onCancel={run && (runActive(run.state) || run.state === 'cancelling') ? () => void act('cancel') : undefined}
         onRetry={run && (run.state === 'failed' || run.state === 'outcome_unknown') && run.failure?.retryable !== false ? () => void act('retry') : undefined}
-        onSave={activeVersionId ? (segment) => void saveSegment(segment) : undefined}
+        onSave={activeVersionId && versions.find((version) => version.version === activeVersion)?.id === activeVersionId ? (segment) => void saveSegment(segment) : undefined}
         onRestoreOriginal={original && activeVersionId !== original.id ? () => void restore(original.id) : undefined}
         onOpenHistory={() => setHistoryOpen(true)}
       />
+      <TranslationPanel projectId={projectId} transcriptRunId={run?.id ?? null} sourceVersions={versions} selectedSourceVersion={activeVersion} sourceLanguage={run?.language ?? null} />
     </div>
     <dialog ref={historyRef} aria-labelledby="transcript-history-title" className="workspace-history" onCancel={() => setHistoryOpen(false)}>
       <div className="flex items-center justify-between gap-3"><h2 id="transcript-history-title">{t('versions')}</h2><button className="project-secondary" onClick={() => setHistoryOpen(false)}>{t('close')}</button></div>

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-/** Text-generation and speech-to-text protocols are separate adapter families. */
+/** Text, speech-to-text and durable translation use separate adapter contracts. */
 export const TEXT_PROTOCOLS = ['openai_chat', 'openai_responses', 'gemini', 'elevenlabs', 'mock'] as const
 export const TRANSCRIPTION_PROTOCOLS = ['openai_transcriptions', 'openai_compatible_transcriptions', 'elevenlabs_transcriptions', 'mock_transcriptions'] as const
 export const aiProtocolSchema = z.enum([...TEXT_PROTOCOLS, ...TRANSCRIPTION_PROTOCOLS])
@@ -12,18 +12,18 @@ export const IMPLEMENTED_PROTOCOLS: readonly AiProtocol[] = ['openai_chat', 'ope
 export const aiProtocolImplemented = (protocol: AiProtocol): boolean => IMPLEMENTED_PROTOCOLS.includes(protocol)
 export const IMPLEMENTED_TRANSCRIPTION_PROTOCOLS: readonly AiProtocol[] = ['openai_transcriptions', 'openai_compatible_transcriptions', 'elevenlabs_transcriptions', 'mock_transcriptions']
 export const aiTranscriptionProtocolImplemented = (protocol: AiProtocol): boolean => IMPLEMENTED_TRANSCRIPTION_PROTOCOLS.includes(protocol)
+/** Translation deliberately reuses only these existing text wire protocols. */
+export const TRANSLATION_PROTOCOLS = ['openai_chat', 'mock'] as const
+export type TranslationProtocol = (typeof TRANSLATION_PROTOCOLS)[number]
+export const isTranslationProtocol = (protocol: string): protocol is TranslationProtocol => (TRANSLATION_PROTOCOLS as readonly string[]).includes(protocol)
 
-/** Capability vocabulary. `implemented` here means the gateway can execute it in Phase 4A. */
+/** Capability vocabulary; implemented capabilities may require their dedicated durable route. */
 export const aiCapabilitySchema = z.enum(['text_generation', 'structured_json', 'vision', 'speech_to_text', 'text_to_speech', 'translation', 'embeddings'])
 export type AiCapability = z.infer<typeof aiCapabilitySchema>
 export const CAPABILITIES = aiCapabilitySchema.options
 
-/**
- * Capabilities the gateway can actually execute. Phase 4A added text and structured output; Phase 4B
- * adds speech-to-text through the separate transcription adapter family. Everything else remains an
- * honest interface: it validates and routes, then refuses rather than pretending to work.
- */
-export const IMPLEMENTED_CAPABILITIES: readonly AiCapability[] = ['text_generation', 'structured_json', 'speech_to_text']
+/** Executable capabilities; transcription and translation require their dedicated durable APIs. */
+export const IMPLEMENTED_CAPABILITIES: readonly AiCapability[] = ['text_generation', 'structured_json', 'speech_to_text', 'translation']
 export const aiCapabilityImplemented = (capability: AiCapability): boolean => IMPLEMENTED_CAPABILITIES.includes(capability)
 
 /** Business purposes a request can be made for. Used for routing keys and audit records. */

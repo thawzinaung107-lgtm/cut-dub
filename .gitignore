@@ -22,3 +22,7 @@ var/phase3a-fixtures/
 var/phase3c-mail/
 var/phase3c-e2e-mail/
 var/phase4b-mail/
+var/phase4c-build/
+var/phase4c-work/
+var/phase4c-tmp/
+var/phase4c-*.log

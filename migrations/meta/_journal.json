@@ -71,6 +71,13 @@
       "when": 1795853300000,
       "tag": "0009_phase4b_transcription_accounting",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795853400000,
+      "tag": "0010_phase4c_translation",
+      "breakpoints": true
     }
   ]
 }
