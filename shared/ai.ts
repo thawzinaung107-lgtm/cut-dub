@@ -16,21 +16,25 @@ export const aiTranscriptionProtocolImplemented = (protocol: AiProtocol): boolea
 export const TRANSLATION_PROTOCOLS = ['openai_chat', 'mock'] as const
 export type TranslationProtocol = (typeof TRANSLATION_PROTOCOLS)[number]
 export const isTranslationProtocol = (protocol: string): protocol is TranslationProtocol => (TRANSLATION_PROTOCOLS as readonly string[]).includes(protocol)
+/** Recap uses its own durable contract over these existing text wire protocols. */
+export const RECAP_PROTOCOLS = ['openai_chat', 'mock'] as const
+export type RecapProtocol = (typeof RECAP_PROTOCOLS)[number]
+export const isRecapProtocol = (protocol: string): protocol is RecapProtocol => (RECAP_PROTOCOLS as readonly string[]).includes(protocol)
 
 /** Capability vocabulary; implemented capabilities may require their dedicated durable route. */
-export const aiCapabilitySchema = z.enum(['text_generation', 'structured_json', 'vision', 'speech_to_text', 'text_to_speech', 'translation', 'embeddings'])
+export const aiCapabilitySchema = z.enum(['text_generation', 'structured_json', 'vision', 'speech_to_text', 'text_to_speech', 'translation', 'recap', 'embeddings'])
 export type AiCapability = z.infer<typeof aiCapabilitySchema>
 export const CAPABILITIES = aiCapabilitySchema.options
 
-/** Executable capabilities; transcription and translation require their dedicated durable APIs. */
-export const IMPLEMENTED_CAPABILITIES: readonly AiCapability[] = ['text_generation', 'structured_json', 'speech_to_text', 'translation']
+/** Executable capabilities; durable media/document operations require their dedicated APIs. */
+export const IMPLEMENTED_CAPABILITIES: readonly AiCapability[] = ['text_generation', 'structured_json', 'speech_to_text', 'translation', 'recap']
 export const aiCapabilityImplemented = (capability: AiCapability): boolean => IMPLEMENTED_CAPABILITIES.includes(capability)
 
 /** Business purposes a request can be made for. Used for routing keys and audit records. */
-export const aiPurposeSchema = z.enum(['transcription', 'vision_analysis', 'recap_script', 'translation', 'subtitle_refinement', 'voice_generation', 'clip_selection', 'text_generation', 'structured_extraction'])
+export const aiPurposeSchema = z.enum(['transcription', 'vision_analysis', 'recap_script', 'recap', 'translation', 'subtitle_refinement', 'voice_generation', 'clip_selection', 'text_generation', 'structured_extraction'])
 export type AiPurpose = z.infer<typeof aiPurposeSchema>
 export const aiPurposeCapability: Readonly<Record<AiPurpose, AiCapability>> = Object.freeze({
-  transcription: 'speech_to_text', vision_analysis: 'vision', recap_script: 'text_generation', translation: 'translation',
+  transcription: 'speech_to_text', vision_analysis: 'vision', recap_script: 'text_generation', recap: 'recap', translation: 'translation',
   subtitle_refinement: 'structured_json', voice_generation: 'text_to_speech', clip_selection: 'structured_json',
   text_generation: 'text_generation', structured_extraction: 'structured_json',
 })

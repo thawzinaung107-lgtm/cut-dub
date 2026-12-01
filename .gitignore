@@ -26,3 +26,6 @@ var/phase4c-build/
 var/phase4c-work/
 var/phase4c-tmp/
 var/phase4c-*.log
+var/phase4d-build/
+var/phase4d-mail/
+var/phase4d-*.log

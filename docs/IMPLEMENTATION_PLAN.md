@@ -2,7 +2,7 @@
 
 ## Phase gates
 
-Current approved development scope is Phase 4C — Translation engine, following the delivered Phase 4A gateway and Phase 4B transcription engine. Approval is limited to translation, its tests and documentation. Stop before recap generation, voice synthesis/dubbing, rendering, billing or production deployment. Each phase requires executed evidence, not implementation-only claims.
+Current approved development scope is Phase 4D — Recap script generation, following the delivered Phase 4A gateway, Phase 4B transcription engine and Phase 4C translation engine. Approval covers recap generation, immutable editing, durable execution/accounting, bilingual UI, tests and documentation. Stop before voice synthesis, dubbing, alignment, Remotion, rendering, billing, payments or production deployment. Each phase requires executed evidence, not implementation-only claims.
 
 ## Priority model
 
@@ -221,3 +221,12 @@ Delivered on `feat/phase-4c-translation`: generic-language translation of a comp
 Acceptance evidence and known limitations are recorded in `PHASE_4C_REPORT.md`; module boundaries, API, configuration and recovery policy are in `TRANSLATION_ARCHITECTURE.md`. Repeated job keys and semantic execution aliases reuse durable work, accounting links and revisions. Provider failures use stable localized error codes. Every translated segment retains its source identity, count, order and exact integer-microsecond start/end timings. Human edits are available before any render integration; no render consumer is introduced.
 
 Stop boundary: Phase 4C only. No visual AI, recap generation, voice synthesis, dubbing, Remotion, final rendering, billing, payments, production deployment, service restart, commit or push is included. Verification uses synthetic mock providers only; no commercial translation-quality/cost claim. Roll back by application version while retaining migration 0010, source media, revisions, attempts and accounting records.
+
+## Phase 4D — Recap script generation
+
+Approved scope: movie-recap narration from a selected published transcript revision or sealed completed translation revision, source-language derivation and immutable source snapshots; generic target languages with English/Myanmar controls, validated neutral/engaging/dramatic styles and short/standard/detailed length bounds; versioned dedicated chat-completions/mock gateway capability and purpose `recap`; additive `0011_phase4d_recap.sql`; bounded source batches, deterministic ordered assembly, fenced durable runs/attempts/outbox, BullMQ dispatch/reconciliation/startup recovery, idempotent keys and semantic aliases; shared reserve/reconcile internal USD accounting; immutable provider draft and complete manual revision snapshots with optimistic fencing; owner-scoped API, selected-version plain-text exports and bilingual Transcript Studio Recap panel.
+
+Acceptance requires executed recap unit/integration/API checks, existing translation and AI gateway regressions, server typecheck, production build and supported synthetic EN/MY browser scenarios. Results and limitations are recorded in `PHASE_4D_REPORT.md`; contracts, API/export format, configuration and recovery policy are in `RECAP_ARCHITECTURE.md`. Synthetic `MOCK_RECAP` output proves execution behavior only; it does not establish commercial narration quality or linguistic accuracy.
+
+Stop boundary: Phase 4D only. No voice synthesis, dubbing, alignment, Remotion, rendering, billing, payments, production deployment, service restart, commit or push. Preserve migration 0011, source snapshots, script revisions, attempts and accounting on application rollback. Changes remain uncommitted for review.
+

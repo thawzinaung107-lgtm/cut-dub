@@ -53,6 +53,8 @@ async function reservedMicros(client: PoolClient, ownerId: string | null): Promi
        SELECT owner_id,reserved_micros FROM transcription_budget_reservations WHERE state='reserved'
        UNION ALL
        SELECT owner_id,reserved_micros FROM translation_budget_reservations WHERE state='reserved'
+       UNION ALL
+       SELECT owner_id,reserved_micros FROM recap_budget_reservations WHERE state='reserved'
      ) reservations WHERE ($1::uuid IS NULL OR owner_id=$1)`, [ownerId])
   return BigInt(row.total ?? '0')
 }

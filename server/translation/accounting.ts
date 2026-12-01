@@ -10,7 +10,7 @@ export function translationEstimate(run: TranslationRunRow, segments: readonly T
  const inputTokens = translationInputBytes({ sourceLanguage: run.source_language, targetLanguage: run.target_language, segments }) + TRANSLATION_PROMPT_OVERHEAD
  return estimateCostMicros(run.provider_snapshot, { inputTokens, outputTokens: run.provider_snapshot.maxOutputTokens, cachedTokens: null, audioSeconds: null, imageCount: null, requestCount: 1 })!
 }
-/** One shared lock orders transcription and translation budget admissions and settlement. */
+/** One shared lock orders transcription, translation and recap budget admission and settlement. */
 export async function reserveTranslationBudget(client: PoolClient, run: TranslationRunRow, attemptId: string, micros: bigint): Promise<void> {
  await client.query("SELECT pg_advisory_xact_lock(hashtext('capdub-transcription-budget'))")
  const prior = await client.query('SELECT 1 FROM translation_budget_reservations WHERE attempt_id=$1', [attemptId])
@@ -21,7 +21,8 @@ export async function reserveTranslationBudget(client: PoolClient, run: Translat
   const { rows: [row] } = await client.query<{ total: string }>(`SELECT (
    (SELECT coalesce(sum(estimated_cost_micros),0) FROM ai_request_usage WHERE ($1::uuid IS NULL OR owner_id=$1) AND created_at>=now()-interval '24 hours') +
    (SELECT coalesce(sum(reserved_micros),0) FROM transcription_budget_reservations WHERE ($1::uuid IS NULL OR owner_id=$1) AND state='reserved') +
-   (SELECT coalesce(sum(reserved_micros),0) FROM translation_budget_reservations WHERE ($1::uuid IS NULL OR owner_id=$1) AND state='reserved'))::text AS total`, [ownerId])
+   (SELECT coalesce(sum(reserved_micros),0) FROM translation_budget_reservations WHERE ($1::uuid IS NULL OR owner_id=$1) AND state='reserved') +
+   (SELECT coalesce(sum(reserved_micros),0) FROM recap_budget_reservations WHERE ($1::uuid IS NULL OR owner_id=$1) AND state='reserved'))::text AS total`, [ownerId])
   if (BigInt(row!.total) + micros > limit) throw new TranslationError(429, 'AI_BUDGET_EXCEEDED')
  }
  await client.query('INSERT INTO translation_budget_reservations(attempt_id,owner_id,reserved_micros) VALUES($1,$2,$3)', [attemptId, run.owner_id, micros.toString()])

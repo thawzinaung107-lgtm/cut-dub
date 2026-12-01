@@ -91,6 +91,7 @@
     "speech_to_text": "Speech to text",
     "text_to_speech": "Text to speech",
     "translation": "Translation",
+    "recap": "Recap generation",
     "embeddings": "Embeddings"
   },
   "pricingUnits": {
@@ -141,6 +142,7 @@
     "vision_analysis": "Vision analysis",
     "recap_script": "Recap script",
     "translation": "Translation",
+    "recap": "Recap generation",
     "subtitle_refinement": "Subtitle refinement",
     "voice_generation": "Voice generation",
     "clip_selection": "Clip selection"

@@ -5,7 +5,7 @@ import {
   AI_MODEL_ID_LIMITS, AI_NAME_LIMITS, PROVIDER_BASE_URL_LIMITS, PROTOCOL_CAPABILITIES,
 } from './config.js'
 import {
-  CAPABILITIES, aiCapabilitySchema, aiProtocolSchema, aiPurposeCapability, aiPurposeSchema, isTranslationProtocol,
+  CAPABILITIES, aiCapabilitySchema, aiProtocolSchema, aiPurposeCapability, aiPurposeSchema, isTranslationProtocol, isRecapProtocol,
   type AiCapability, type AiModelDto, type AiProviderDto, type AiProtocol, type AiRouteDto, type ProviderHealth,
 } from '../../shared/ai.js'
 import { CredentialError, credentialMask, decryptCredential, encryptCredential, getCredentialKeys } from './credentials.js'
@@ -245,6 +245,7 @@ export function validateCapabilitiesForProtocol(capabilities: AiCapability[], pr
   if (!capabilities.length) return
   for (const capability of capabilities) if (!CAPABILITIES.includes(capability)) throw new AiAdminError(400, 'INVALID_AI_REQUEST')
   if (capabilities.includes('translation') && protocol !== undefined && !isTranslationProtocol(protocol)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
+  if (capabilities.includes('recap') && protocol !== undefined && !isRecapProtocol(protocol)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
 }
 
 export async function updateModel(actorId: string, modelRecordId: string, body: unknown): Promise<AiModelDto> {
@@ -302,6 +303,7 @@ async function assertModelCapability(client: PoolClient, modelRecordId: string, 
   if (!model) throw new AiAdminError(404, 'AI_MODEL_NOT_FOUND')
   if (!model.capabilities.includes(capability)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
   if (capability === 'translation' && !isTranslationProtocol(model.protocol)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
+  if (capability === 'recap' && !isRecapProtocol(model.protocol)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
   // Routing never claims a capability the protocol cannot execute.
   if (PROTOCOL_CAPABILITIES[model.protocol].length && !PROTOCOL_CAPABILITIES[model.protocol].includes(capability)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
 }

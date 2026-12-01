@@ -91,6 +91,7 @@
     "speech_to_text": "အသံမှ စာသား",
     "text_to_speech": "စာသားမှ အသံ",
     "translation": "ဘာသာပြန်ခြင်း",
+    "recap": "အကျဉ်းချုပ် ဇာတ်ညွှန်း ထုတ်လုပ်ခြင်း",
     "embeddings": "Embeddings"
   },
   "pricingUnits": {
@@ -141,6 +142,7 @@
     "vision_analysis": "ရုပ်ပုံ ခွဲခြမ်းစိတ်ဖြာမှု",
     "recap_script": "အကျဉ်းချုပ် ဇာတ်ညွှန်း",
     "translation": "ဘာသာပြန်ခြင်း",
+    "recap": "အကျဉ်းချုပ် ဇာတ်ညွှန်း ထုတ်လုပ်ခြင်း",
     "subtitle_refinement": "စာတန်းထိုး ပြင်ဆင်မှု",
     "voice_generation": "အသံ ထုတ်လုပ်မှု",
     "clip_selection": "ကလစ် ရွေးချယ်မှု"

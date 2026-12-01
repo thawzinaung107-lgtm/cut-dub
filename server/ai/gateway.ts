@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { pool } from '../../db/client.js'
 import {
   aiGenerateRequestSchema, aiGenerateResultSchema, aiPurposeCapability, formatUsd,
-  isTranslationProtocol, type AiGenerateRequest, type AiGenerateResult, type AiProtocol, type AiPurpose, type AiUsage, type TranslationProtocol,
+  isTranslationProtocol, isRecapProtocol, type AiGenerateRequest, type AiGenerateResult, type AiProtocol, type AiPurpose, type AiUsage, type TranslationProtocol, type RecapProtocol,
 } from '../../shared/ai.js'
 import { getAiConfig } from './config.js'
 import { adapterFor, AiAdapterError, newCorrelationId, type AdapterContext } from './adapters.js'
@@ -12,6 +12,8 @@ import { getProviderRow } from './service.js'
 import { CredentialError, decryptCredential, getCredentialKeys } from './credentials.js'
 import { TRANSLATION_ADAPTER_VERSION, TRANSLATION_CONTRACT_VERSION, TRANSLATION_PROMPT_VERSION, type TranslationSourceSegment } from '../../shared/translation.js'
 import { createTranslationAdapter, type TranslationCallOptions, type TranslationResult } from './translation-adapters.js'
+import { RECAP_ADAPTER_VERSION, RECAP_CONTRACT_VERSION, RECAP_PROMPT_VERSION, type RecapSourceSegment, type RecapStyle, type RecapLength } from '../../shared/recap.js'
+import { createRecapAdapter, type RecapCallOptions, type RecapResult } from './recap-adapters.js'
 
 export class AiGatewayError extends Error {
   constructor(public readonly code: string, public readonly retryable: boolean, public readonly status: 400 | 404 | 409 | 429 | 503 = 503) { super(code); this.name = 'AiGatewayError' }
@@ -103,7 +105,7 @@ export async function generateText(ownerId: string | null, rawRequest: unknown, 
   const parsed = aiGenerateRequestSchema.safeParse(rawRequest)
   if (!parsed.success) throw new AiGatewayError('AI_REQUEST_INVALID', false, 400)
   const request = parsed.data
-  if (['speech_to_text', 'translation'].includes(aiPurposeCapability[request.purpose])) throw new AiGatewayError('AI_CAPABILITY_NOT_IMPLEMENTED', false, 503)
+  if (request.purpose === 'recap_script' || ['speech_to_text', 'translation', 'recap'].includes(aiPurposeCapability[request.purpose])) throw new AiGatewayError('AI_CAPABILITY_NOT_IMPLEMENTED', false, 503)
   const config = getAiConfig()
   if (config.killSwitch) throw new AiGatewayError('AI_PROVIDER_DISABLED', false, 503)
   await assertBudget(ownerId)
@@ -252,4 +254,84 @@ export async function executeTranslationBatch(input: {
   })
   const options: TranslationCallOptions = { signal: input.signal, correlationId: input.correlationId, maxRequestMs: config.maxRequestMs, maxResponseBytes: config.maxResponseBytes, fetchImpl: input.fetchImpl }
   return adapter.translate({ sourceLanguage: input.sourceLanguage, targetLanguage: input.targetLanguage, segments: input.segments }, options)
+}
+
+/** Non-secret execution and configured-price snapshot pinned by a durable recap run. */
+export interface RecapProviderSnapshot {
+  providerId: string; provider: string; modelRecordId: string; model: string; protocol: RecapProtocol
+  baseUrl: string; requestTimeoutMs: number; contextWindow: number; maxOutputTokens: number
+  input_cost_per_million: string; output_cost_per_million: string
+  pricingCurrency: 'USD'; pricingUnit: 'per_million_tokens'
+  contractVersion: number; adapterVersion: number; promptVersion: number
+}
+const recapSnapshotSchema = z.object({
+  providerId: z.string().uuid(), provider: z.string().min(1), modelRecordId: z.string().uuid(), model: z.string().min(1),
+  protocol: z.enum(['openai_chat', 'mock']), baseUrl: z.string().url(), requestTimeoutMs: z.number().int().positive(),
+  contextWindow: z.number().int().positive().safe(), maxOutputTokens: z.number().int().positive().max(200_000),
+  input_cost_per_million: z.string().regex(/^\d{1,12}(?:\.\d{1,6})?$/), output_cost_per_million: z.string().regex(/^\d{1,12}(?:\.\d{1,6})?$/),
+  pricingCurrency: z.literal('USD'), pricingUnit: z.literal('per_million_tokens'),
+  contractVersion: z.literal(RECAP_CONTRACT_VERSION), adapterVersion: z.literal(RECAP_ADAPTER_VERSION), promptVersion: z.literal(RECAP_PROMPT_VERSION),
+}).strict().refine((value) => value.maxOutputTokens < value.contextWindow)
+
+/** Resolve only the enabled primary. Pinned execution never consults the route or fallback. */
+export async function resolveRecapProvider(client?: PoolClient, pinned?: RecapProviderSnapshot): Promise<RecapProviderSnapshot> {
+  if (getAiConfig().killSwitch) throw new AiGatewayError('AI_PROVIDER_DISABLED', false)
+  const db = client ?? pool
+  let modelRecordId: string
+  if (pinned) {
+    if (!recapSnapshotSchema.safeParse(pinned).success) throw new AiGatewayError('AI_REQUEST_INVALID', false, 400)
+    modelRecordId = pinned.modelRecordId
+  } else {
+    const { rows: [route] } = await db.query<RouteRow>("SELECT * FROM ai_capability_routes WHERE purpose='recap' AND enabled=true")
+    if (!route?.primary_model_id) throw new AiGatewayError('AI_ROUTE_UNAVAILABLE', false)
+    modelRecordId = route.primary_model_id
+  }
+  const { rows: [model] } = await db.query<TranslationExecutionRow>(`SELECT m.id,m.model_id,m.display_name,m.capabilities,m.context_window,m.max_output_tokens,m.enabled,
+    m.input_cost_per_million,m.output_cost_per_million,m.pricing_currency,m.pricing_unit,
+    p.id AS provider_id,p.name AS provider_name,p.protocol,p.base_url,p.enabled AS provider_enabled,p.credential_ciphertext,p.request_timeout_ms,p.max_retries
+    FROM ai_models m JOIN ai_providers p ON p.id=m.provider_id WHERE m.id=$1`, [modelRecordId])
+  if (!model) throw new AiGatewayError('AI_ROUTE_UNAVAILABLE', false)
+  if (!model.provider_enabled) throw new AiGatewayError('AI_PROVIDER_DISABLED', false)
+  if (!model.enabled) throw new AiGatewayError('AI_MODEL_DISABLED', false)
+  if (!model.capabilities.includes('recap') || !isRecapProtocol(model.protocol)) throw new AiGatewayError('AI_CAPABILITY_UNSUPPORTED', false)
+  if (pinned && (model.provider_id !== pinned.providerId || model.model_id !== pinned.model || model.protocol !== pinned.protocol || model.base_url !== pinned.baseUrl)) throw new AiGatewayError('RECAP_PROVIDER_CHANGED', false, 409)
+  if (model.protocol !== 'mock') {
+    if (!model.credential_ciphertext) throw new AiGatewayError('AI_CREDENTIAL_UNAVAILABLE', false)
+    try { decryptCredential(model.credential_ciphertext, getCredentialKeys()) } catch { throw new AiGatewayError('AI_CREDENTIAL_UNAVAILABLE', false) }
+  }
+  if (pinned) return pinned
+  if (model.pricing_currency !== 'USD' || model.pricing_unit !== 'per_million_tokens' || model.input_cost_per_million === null || model.output_cost_per_million === null) throw new AiGatewayError('AI_PRICING_REQUIRED', false)
+  const snapshot = recapSnapshotSchema.safeParse({
+    providerId: model.provider_id, provider: model.provider_name, modelRecordId: model.id, model: model.model_id, protocol: model.protocol,
+    baseUrl: model.base_url, requestTimeoutMs: model.request_timeout_ms, contextWindow: model.context_window, maxOutputTokens: model.max_output_tokens,
+    input_cost_per_million: model.input_cost_per_million, output_cost_per_million: model.output_cost_per_million,
+    pricingCurrency: model.pricing_currency, pricingUnit: model.pricing_unit,
+    contractVersion: RECAP_CONTRACT_VERSION, adapterVersion: RECAP_ADAPTER_VERSION, promptVersion: RECAP_PROMPT_VERSION,
+  })
+  if (!snapshot.success) throw new AiGatewayError('RECAP_PROVIDER_LIMIT', false)
+  return snapshot.data
+}
+
+/** Exactly one adapter invocation; reservation, settlement and safe retries belong to the domain. */
+export async function executeRecapBatch(input: {
+  provider: RecapProviderSnapshot; sourceLanguage: string; targetLanguage: string; style: RecapStyle; length: RecapLength
+  segments: readonly RecapSourceSegment[]; signal?: AbortSignal; correlationId?: string; fetchImpl?: typeof fetch
+}): Promise<RecapResult> {
+  const admitted = await resolveRecapProvider(undefined, input.provider)
+  const current = await getProviderRow(admitted.providerId)
+  if (getAiConfig().killSwitch || !current.enabled) throw new AiGatewayError('AI_PROVIDER_DISABLED', false)
+  if (current.protocol !== admitted.protocol || current.base_url !== admitted.baseUrl) throw new AiGatewayError('RECAP_PROVIDER_CHANGED', false, 409)
+  let apiKey = ''
+  if (admitted.protocol !== 'mock') {
+    try { apiKey = current.credential_ciphertext ? decryptCredential(current.credential_ciphertext, getCredentialKeys()) : '' } catch { throw new AiGatewayError('AI_CREDENTIAL_UNAVAILABLE', false) }
+    if (!apiKey) throw new AiGatewayError('AI_CREDENTIAL_UNAVAILABLE', false)
+  }
+  const config = getAiConfig()
+  const adapter = createRecapAdapter({
+    protocol: admitted.protocol, baseUrl: admitted.baseUrl, apiKey, modelId: admitted.model,
+    contextWindow: admitted.contextWindow, maxOutputTokens: admitted.maxOutputTokens,
+    requestTimeoutMs: admitted.requestTimeoutMs, maxResponseBytes: config.maxResponseBytes, destinationPolicy: getDestinationPolicy(),
+  })
+  const options: RecapCallOptions = { signal: input.signal, correlationId: input.correlationId, maxRequestMs: config.maxRequestMs, maxResponseBytes: config.maxResponseBytes, fetchImpl: input.fetchImpl }
+  return adapter.recap({ sourceLanguage: input.sourceLanguage, targetLanguage: input.targetLanguage, style: input.style, length: input.length, segments: input.segments }, options)
 }

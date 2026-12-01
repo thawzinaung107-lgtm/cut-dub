@@ -7,7 +7,7 @@ import './ai-admin.css'
 
 /** Example URL shown as field guidance; kept out of JSX so it is not treated as UI copy. */
 const baseUrlPlaceholder = 'https://api.example.com'
-const PURPOSES = ['transcription', 'vision_analysis', 'recap_script', 'translation', 'subtitle_refinement', 'voice_generation', 'clip_selection'] as const
+const PURPOSES = ['transcription', 'vision_analysis', 'recap_script', 'translation', 'recap', 'subtitle_refinement', 'voice_generation', 'clip_selection'] as const
 /** Empty option means "unknown": the server stores null rather than a guessed default. */
 const PRICING_UNITS = ['none', 'per_million_tokens', 'per_audio_minute', 'per_audio_second', 'per_request'] as const
 const TIMESTAMP_GRANULARITIES = ['none', 'segment', 'word', 'character'] as const
