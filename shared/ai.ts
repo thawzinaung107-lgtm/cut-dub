@@ -1,14 +1,17 @@
 import { z } from 'zod'
 
-/** Text, speech-to-text and durable translation use separate adapter contracts. */
+/** Text, transcription, translation, recap and synthesis use separate versioned adapter contracts. */
 export const TEXT_PROTOCOLS = ['openai_chat', 'openai_responses', 'gemini', 'elevenlabs', 'mock'] as const
 export const TRANSCRIPTION_PROTOCOLS = ['openai_transcriptions', 'openai_compatible_transcriptions', 'elevenlabs_transcriptions', 'mock_transcriptions'] as const
-export const aiProtocolSchema = z.enum([...TEXT_PROTOCOLS, ...TRANSCRIPTION_PROTOCOLS])
+export const VOICE_PROTOCOLS = ['vibi_tts', 'mock_tts'] as const
+export type VoiceProtocol = (typeof VOICE_PROTOCOLS)[number]
+export const isVoiceProtocol = (protocol: string): protocol is VoiceProtocol => (VOICE_PROTOCOLS as readonly string[]).includes(protocol)
+export const aiProtocolSchema = z.enum([...TEXT_PROTOCOLS, ...TRANSCRIPTION_PROTOCOLS, ...VOICE_PROTOCOLS])
 export type AiProtocol = z.infer<typeof aiProtocolSchema>
 export type TextProtocol = (typeof TEXT_PROTOCOLS)[number]
 export type TranscriptionProtocol = (typeof TRANSCRIPTION_PROTOCOLS)[number]
 export const isTranscriptionProtocol = (protocol: AiProtocol): protocol is TranscriptionProtocol => (TRANSCRIPTION_PROTOCOLS as readonly string[]).includes(protocol)
-export const IMPLEMENTED_PROTOCOLS: readonly AiProtocol[] = ['openai_chat', 'openai_responses', 'mock']
+export const IMPLEMENTED_PROTOCOLS: readonly AiProtocol[] = ['openai_chat', 'openai_responses', 'mock', 'vibi_tts', 'mock_tts']
 export const aiProtocolImplemented = (protocol: AiProtocol): boolean => IMPLEMENTED_PROTOCOLS.includes(protocol)
 export const IMPLEMENTED_TRANSCRIPTION_PROTOCOLS: readonly AiProtocol[] = ['openai_transcriptions', 'openai_compatible_transcriptions', 'elevenlabs_transcriptions', 'mock_transcriptions']
 export const aiTranscriptionProtocolImplemented = (protocol: AiProtocol): boolean => IMPLEMENTED_TRANSCRIPTION_PROTOCOLS.includes(protocol)
@@ -27,15 +30,15 @@ export type AiCapability = z.infer<typeof aiCapabilitySchema>
 export const CAPABILITIES = aiCapabilitySchema.options
 
 /** Executable capabilities; durable media/document operations require their dedicated APIs. */
-export const IMPLEMENTED_CAPABILITIES: readonly AiCapability[] = ['text_generation', 'structured_json', 'speech_to_text', 'translation', 'recap']
+export const IMPLEMENTED_CAPABILITIES: readonly AiCapability[] = ['text_generation', 'structured_json', 'speech_to_text', 'translation', 'recap', 'text_to_speech']
 export const aiCapabilityImplemented = (capability: AiCapability): boolean => IMPLEMENTED_CAPABILITIES.includes(capability)
 
 /** Business purposes a request can be made for. Used for routing keys and audit records. */
-export const aiPurposeSchema = z.enum(['transcription', 'vision_analysis', 'recap_script', 'recap', 'translation', 'subtitle_refinement', 'voice_generation', 'clip_selection', 'text_generation', 'structured_extraction'])
+export const aiPurposeSchema = z.enum(['transcription', 'vision_analysis', 'recap_script', 'recap', 'translation', 'subtitle_refinement', 'voice_generation', 'voice', 'clip_selection', 'text_generation', 'structured_extraction'])
 export type AiPurpose = z.infer<typeof aiPurposeSchema>
 export const aiPurposeCapability: Readonly<Record<AiPurpose, AiCapability>> = Object.freeze({
   transcription: 'speech_to_text', vision_analysis: 'vision', recap_script: 'text_generation', recap: 'recap', translation: 'translation',
-  subtitle_refinement: 'structured_json', voice_generation: 'text_to_speech', clip_selection: 'structured_json',
+  subtitle_refinement: 'structured_json', voice_generation: 'text_to_speech', voice: 'text_to_speech', clip_selection: 'structured_json',
   text_generation: 'text_generation', structured_extraction: 'structured_json',
 })
 
@@ -119,7 +122,8 @@ export const aiModelDtoSchema = z.object({
   capabilities: z.array(aiCapabilitySchema), contextWindow: z.number().int().positive().nullable(),
   maxOutputTokens: z.number().int().positive().nullable(), enabled: z.boolean(),
   inputCostPerMillion: z.string().nullable(), outputCostPerMillion: z.string().nullable(), pricingCurrency: z.string().nullable(),
-  pricingUnit: z.enum(['per_million_tokens', 'per_audio_minute', 'per_audio_second', 'per_request']).nullable(),
+  pricingUnit: z.enum(['per_million_tokens', 'per_audio_minute', 'per_audio_second', 'per_request', 'per_1000_characters']).nullable(),
+  pricePer1000Characters: z.string().nullable().default(null),
   audioCostPerMinute: z.string().nullable(), supportedLanguages: z.array(z.string()).nullable(), supportedAudioFormats: z.array(z.string()).nullable(),
   maxAudioBytes: z.number().int().positive().nullable(), maxAudioSeconds: z.number().int().positive().nullable(),
   timestampGranularity: z.enum(['none', 'segment', 'word', 'character']).nullable(), supportsLanguageDetection: z.boolean(), supportsDiarization: z.boolean(),
@@ -146,6 +150,7 @@ export const aiUsageRecordSchema = z.object({
   outcome: z.enum(['completed', 'failed', 'cancelled', 'ambiguous']), usageSource: z.enum(['provider_reported', 'estimated', 'unavailable']),
   inputTokens: z.number().int().nonnegative().nullable(), outputTokens: z.number().int().nonnegative().nullable(),
   cachedTokens: z.number().int().nonnegative().nullable(), audioSeconds: z.number().nonnegative().nullable(),
+  characters: z.number().int().nonnegative().nullable().optional(),
   imageCount: z.number().int().nonnegative().nullable(), requestCount: z.number().int().positive(),
   estimatedCostUsd: z.string().nullable(), durationMs: z.number().int().nonnegative().nullable(), createdAt: z.string(),
 })
@@ -155,6 +160,7 @@ export const aiUsageSummarySchema = z.object({
   window: z.enum(['24h', '7d', '30d']),
   requests: z.number().int().nonnegative(),
   inputTokens: z.number().int().nonnegative(), outputTokens: z.number().int().nonnegative(),
+  characters: z.number().int().nonnegative().default(0),
   estimatedCostUsd: z.string(), byPurpose: z.array(z.object({ purpose: aiPurposeSchema, requests: z.number().int().nonnegative(), estimatedCostUsd: z.string() })),
 })
 export type AiUsageSummary = z.infer<typeof aiUsageSummarySchema>

@@ -5,10 +5,11 @@ import {
   AI_MODEL_ID_LIMITS, AI_NAME_LIMITS, PROVIDER_BASE_URL_LIMITS, PROTOCOL_CAPABILITIES,
 } from './config.js'
 import {
-  CAPABILITIES, aiCapabilitySchema, aiProtocolSchema, aiPurposeCapability, aiPurposeSchema, isTranslationProtocol, isRecapProtocol,
+  CAPABILITIES, aiCapabilitySchema, aiProtocolSchema, aiPurposeCapability, aiPurposeSchema, isTranslationProtocol, isRecapProtocol, isVoiceProtocol,
   type AiCapability, type AiModelDto, type AiProviderDto, type AiProtocol, type AiRouteDto, type ProviderHealth,
 } from '../../shared/ai.js'
 import { CredentialError, credentialMask, decryptCredential, encryptCredential, getCredentialKeys } from './credentials.js'
+import { voiceConfigSchema, type VoiceConfig } from '../../shared/voice.js'
 
 export class AiAdminError extends Error {
   constructor(public readonly status: 400 | 404 | 409 | 503, public readonly code: string) { super(code); this.name = 'AiAdminError' }
@@ -42,12 +43,14 @@ export const modelCreateSchema = z.object({
   capabilities: z.array(aiCapabilitySchema).max(8).default([]),
   contextWindow: z.number().int().positive().max(50_000_000).nullable().default(null), maxOutputTokens: z.number().int().positive().max(50_000_000).nullable().default(null),
   inputCostPerMillion: moneySchema.nullable().default(null), outputCostPerMillion: moneySchema.nullable().default(null), pricingCurrency: z.string().regex(/^[A-Z]{3}$/).nullable().default(null),
-  pricingUnit: z.enum(['per_million_tokens', 'per_audio_minute', 'per_audio_second', 'per_request']).nullable().default(null), audioCostPerMinute: moneySchema.nullable().default(null),
+  pricingUnit: z.enum(['per_million_tokens', 'per_audio_minute', 'per_audio_second', 'per_request', 'per_1000_characters']).nullable().default(null), audioCostPerMinute: moneySchema.nullable().default(null),
+  pricePer1000Characters: moneySchema.nullable().default(null),
   supportedLanguages: z.array(z.string().regex(/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/)).max(256).nullable().default(null), supportedAudioFormats: z.array(z.string().trim().min(1).max(32)).max(32).nullable().default(null),
   maxAudioBytes: z.number().int().positive().safe().nullable().default(null), maxAudioSeconds: z.number().int().positive().nullable().default(null), timestampGranularity: z.enum(['none', 'segment', 'word', 'character']).nullable().default(null),
   supportsLanguageDetection: z.boolean().default(false), supportsDiarization: z.boolean().default(false), priority: z.number().int().min(0).max(1000).default(100), enabled: z.boolean().default(false),
 }).strict()
-export const modelUpdateSchema = modelCreateSchema.partial().refine((value) => Object.keys(value).length > 0, { message: 'empty update' })
+const modelUpdateShape = Object.fromEntries(Object.entries(modelCreateSchema.shape).map(([key,schema]) => [key,(schema instanceof z.ZodDefault ? schema.removeDefault() : schema).optional()])) as unknown as { [K in keyof typeof modelCreateSchema.shape]: z.ZodOptional<(typeof modelCreateSchema.shape)[K]> }
+export const modelUpdateSchema = z.object(modelUpdateShape).strict().refine((value) => Object.keys(value).length > 0, { message: 'empty update' })
 export const routeSchema = z.object({
   purpose: aiPurposeSchema, primaryModelId: uuid.nullable(), fallbackModelId: uuid.nullable().default(null), fallbackAuthorized: z.boolean().default(false), enabled: z.boolean().default(true),
 }).strict()
@@ -61,6 +64,7 @@ interface ProviderRow {
 interface ModelRow {
   id: string; provider_id: string; model_id: string; display_name: string; capabilities: AiCapability[]; context_window: number | null; max_output_tokens: number | null; enabled: boolean
   input_cost_per_million: string | null; output_cost_per_million: string | null; pricing_currency: string | null; pricing_unit: AiModelDto['pricingUnit']; audio_cost_per_minute: string | null
+  price_per_1000_characters: string | null
   supported_languages: string[] | null; supported_audio_formats: string[] | null; max_audio_bytes: string | number | null; max_audio_seconds: number | null; timestamp_granularity: AiModelDto['timestampGranularity']
   supports_language_detection: boolean; supports_diarization: boolean; priority: number; created_at: Date; updated_at: Date
 }
@@ -81,6 +85,7 @@ function modelDto(row: ModelRow): AiModelDto {
     contextWindow: row.context_window, maxOutputTokens: row.max_output_tokens, enabled: row.enabled,
     inputCostPerMillion: row.input_cost_per_million, outputCostPerMillion: row.output_cost_per_million, pricingCurrency: row.pricing_currency,
     pricingUnit: row.pricing_unit, audioCostPerMinute: row.audio_cost_per_minute, supportedLanguages: row.supported_languages, supportedAudioFormats: row.supported_audio_formats,
+    pricePer1000Characters: row.price_per_1000_characters,
     maxAudioBytes: row.max_audio_bytes === null ? null : Number(row.max_audio_bytes), maxAudioSeconds: row.max_audio_seconds, timestampGranularity: row.timestamp_granularity,
     supportsLanguageDetection: row.supports_language_detection, supportsDiarization: row.supports_diarization, priority: row.priority, createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(),
   }
@@ -155,6 +160,10 @@ export async function updateProvider(actorId: string, id: string, body: unknown)
     const current = await lockedProvider(client, id)
     if (input.protocol && !isTranslationProtocol(input.protocol)) {
       const { rows } = await client.query<{ id: string }>("SELECT id FROM ai_models WHERE provider_id=$1 AND 'translation'=ANY(capabilities) LIMIT 1", [id])
+      if (rows.length) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
+    }
+    if (input.protocol && !isVoiceProtocol(input.protocol)) {
+      const { rows } = await client.query("SELECT id FROM ai_models WHERE provider_id=$1 AND 'text_to_speech'=ANY(capabilities) LIMIT 1", [id])
       if (rows.length) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
     }
     if (input.baseUrl) validateBaseUrl(input.baseUrl, input.protocol ?? current.protocol)
@@ -233,8 +242,8 @@ export async function createModel(actorId: string, providerId: string, body: unk
   return tx(async (client) => {
     const provider = await lockedProvider(client, providerId)
     validateCapabilitiesForProtocol(input.capabilities, provider.protocol)
-    const { rows: [row] } = await client.query<ModelRow>(`INSERT INTO ai_models(provider_id,model_id,display_name,capabilities,context_window,max_output_tokens,input_cost_per_million,output_cost_per_million,pricing_currency,pricing_unit,audio_cost_per_minute,supported_languages,supported_audio_formats,max_audio_bytes,max_audio_seconds,timestamp_granularity,supports_language_detection,supports_diarization,priority,enabled)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING *`, [providerId, input.modelId, input.displayName, input.capabilities, input.contextWindow, input.maxOutputTokens, input.inputCostPerMillion, input.outputCostPerMillion, input.pricingCurrency, input.pricingUnit, input.audioCostPerMinute, input.supportedLanguages, input.supportedAudioFormats, input.maxAudioBytes, input.maxAudioSeconds, input.timestampGranularity, input.supportsLanguageDetection, input.supportsDiarization, input.priority, input.enabled])
+    const { rows: [row] } = await client.query<ModelRow>(`INSERT INTO ai_models(provider_id,model_id,display_name,capabilities,context_window,max_output_tokens,input_cost_per_million,output_cost_per_million,pricing_currency,pricing_unit,audio_cost_per_minute,supported_languages,supported_audio_formats,max_audio_bytes,max_audio_seconds,timestamp_granularity,supports_language_detection,supports_diarization,priority,enabled,price_per_1000_characters)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING *`, [providerId, input.modelId, input.displayName, input.capabilities, input.contextWindow, input.maxOutputTokens, input.inputCostPerMillion, input.outputCostPerMillion, input.pricingCurrency, input.pricingUnit, input.audioCostPerMinute, input.supportedLanguages, input.supportedAudioFormats, input.maxAudioBytes, input.maxAudioSeconds, input.timestampGranularity, input.supportsLanguageDetection, input.supportsDiarization, input.priority, input.enabled, input.pricePer1000Characters])
     await audit(client, providerId, row.id, actorId, 'model_created', { modelId: row.model_id, capabilities: row.capabilities })
     return modelDto(row)
   })
@@ -246,6 +255,7 @@ export function validateCapabilitiesForProtocol(capabilities: AiCapability[], pr
   for (const capability of capabilities) if (!CAPABILITIES.includes(capability)) throw new AiAdminError(400, 'INVALID_AI_REQUEST')
   if (capabilities.includes('translation') && protocol !== undefined && !isTranslationProtocol(protocol)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
   if (capabilities.includes('recap') && protocol !== undefined && !isRecapProtocol(protocol)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
+  if (capabilities.includes('text_to_speech') && protocol !== undefined && !isVoiceProtocol(protocol)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
 }
 
 export async function updateModel(actorId: string, modelRecordId: string, body: unknown): Promise<AiModelDto> {
@@ -261,6 +271,7 @@ export async function updateModel(actorId: string, modelRecordId: string, body: 
     for (const [key, column] of [['modelId', 'model_id'], ['displayName', 'display_name'], ['capabilities', 'capabilities'], ['contextWindow', 'context_window'], ['maxOutputTokens', 'max_output_tokens'], ['inputCostPerMillion', 'input_cost_per_million'], ['outputCostPerMillion', 'output_cost_per_million'], ['pricingCurrency', 'pricing_currency'], ['pricingUnit', 'pricing_unit'], ['audioCostPerMinute', 'audio_cost_per_minute'], ['supportedLanguages', 'supported_languages'], ['supportedAudioFormats', 'supported_audio_formats'], ['maxAudioBytes', 'max_audio_bytes'], ['maxAudioSeconds', 'max_audio_seconds'], ['timestampGranularity', 'timestamp_granularity'], ['supportsLanguageDetection', 'supports_language_detection'], ['supportsDiarization', 'supports_diarization'], ['priority', 'priority'], ['enabled', 'enabled']] as const) {
       if (input[key] !== undefined) set(column, input[key])
     }
+    if (input.pricePer1000Characters !== undefined) set('price_per_1000_characters', input.pricePer1000Characters)
     values.push(modelRecordId)
     const { rows: [row] } = await client.query<ModelRow>(`UPDATE ai_models SET ${fields.join(',')},updated_at=now() WHERE id=$${values.length} RETURNING *`, values)
     await audit(client, current.provider_id, row.id, actorId, 'model_updated', { fields: Object.keys(input) })
@@ -304,6 +315,54 @@ async function assertModelCapability(client: PoolClient, modelRecordId: string, 
   if (!model.capabilities.includes(capability)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
   if (capability === 'translation' && !isTranslationProtocol(model.protocol)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
   if (capability === 'recap' && !isRecapProtocol(model.protocol)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
+  if (capability === 'text_to_speech' && !isVoiceProtocol(model.protocol)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
   // Routing never claims a capability the protocol cannot execute.
   if (PROTOCOL_CAPABILITIES[model.protocol].length && !PROTOCOL_CAPABILITIES[model.protocol].includes(capability)) throw new AiAdminError(400, 'AI_CAPABILITY_UNSUPPORTED')
+}
+
+interface VoiceConfigRow {
+  id: string; provider_id: string; model_record_id: string; voice_id: string; display_name: string; language: string; model_id: string; language_code: string; settings: Record<string, number>; enabled: boolean
+}
+function voiceConfigDto(row: VoiceConfigRow): VoiceConfig {
+  return { id: row.id, providerId: row.provider_id, modelRecordId: row.model_record_id, voiceId: row.voice_id, displayName: row.display_name, language: row.language, modelId: row.model_id, languageCode: row.language_code, settings: row.settings, enabled: row.enabled }
+}
+export async function listVoiceConfigs(): Promise<VoiceConfig[]> {
+  const { rows } = await pool.query<VoiceConfigRow>('SELECT * FROM ai_voice_configs ORDER BY display_name,id')
+  return rows.map(voiceConfigDto)
+}
+async function assertVoiceConfigModel(client: PoolClient, input: z.infer<typeof voiceConfigSchema>): Promise<string> {
+  const { rows: [model] } = await client.query<ModelRow & { protocol: AiProtocol }>('SELECT m.*,p.protocol FROM ai_models m JOIN ai_providers p ON p.id=m.provider_id WHERE m.id=$1 FOR SHARE OF m,p', [input.modelRecordId])
+  if (!model) throw new AiAdminError(404, 'AI_MODEL_NOT_FOUND')
+  if (!isVoiceProtocol(model.protocol) || !model.capabilities.includes('text_to_speech') || model.model_id !== input.modelId) throw new AiAdminError(400, 'VOICE_CONFIG_INVALID')
+  if (input.voiceId === '.' || input.voiceId === '..' || /[\/?#\\%]/.test(input.voiceId)) throw new AiAdminError(400, 'VOICE_CONFIG_INVALID')
+  return model.provider_id
+}
+export async function createVoiceConfig(actorId: string, body: unknown): Promise<VoiceConfig> {
+  const input = voiceConfigSchema.parse(body)
+  return tx(async (client) => {
+    const providerId = await assertVoiceConfigModel(client, input)
+    const { rows: [row] } = await client.query<VoiceConfigRow>(`INSERT INTO ai_voice_configs(provider_id,model_record_id,voice_id,display_name,language,model_id,language_code,settings,enabled) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`, [providerId, input.modelRecordId, input.voiceId, input.displayName, input.language, input.modelId, input.languageCode, JSON.stringify(input.settings), input.enabled])
+    await audit(client, providerId, input.modelRecordId, actorId, 'voice_config_created', { voiceConfigId: row.id })
+    return voiceConfigDto(row)
+  })
+}
+export async function updateVoiceConfig(actorId: string, id: string, body: unknown): Promise<VoiceConfig> {
+  const changes = voiceConfigSchema.partial().extend({ settings: z.record(z.string(), z.number().min(0).max(1)).optional(), enabled: z.boolean().optional() }).strict().refine((input) => Object.keys(input).length > 0).parse(body)
+  return tx(async (client) => {
+    const { rows: [current] } = await client.query<VoiceConfigRow>('SELECT * FROM ai_voice_configs WHERE id=$1 FOR UPDATE', [id])
+    if (!current) throw new AiAdminError(404, 'VOICE_NOT_FOUND')
+    const { id: _id, providerId: _providerId, ...config } = voiceConfigDto(current)
+    const input = voiceConfigSchema.parse({ ...config, ...changes })
+    const providerId = await assertVoiceConfigModel(client, input)
+    const { rows: [row] } = await client.query<VoiceConfigRow>(`UPDATE ai_voice_configs SET provider_id=$2,model_record_id=$3,voice_id=$4,display_name=$5,language=$6,model_id=$7,language_code=$8,settings=$9,enabled=$10,updated_at=now() WHERE id=$1 RETURNING *`, [id, providerId, input.modelRecordId, input.voiceId, input.displayName, input.language, input.modelId, input.languageCode, JSON.stringify(input.settings), input.enabled])
+    await audit(client, providerId, input.modelRecordId, actorId, 'voice_config_updated', { voiceConfigId: id, fields: Object.keys(changes) })
+    return voiceConfigDto(row)
+  })
+}
+export async function deleteVoiceConfig(actorId: string, id: string): Promise<void> {
+  await tx(async (client) => {
+    const { rows: [row] } = await client.query<VoiceConfigRow>('DELETE FROM ai_voice_configs WHERE id=$1 RETURNING *', [id])
+    if (!row) throw new AiAdminError(404, 'VOICE_NOT_FOUND')
+    await audit(client, row.provider_id, row.model_record_id, actorId, 'voice_config_deleted', { voiceConfigId: id })
+  })
 }

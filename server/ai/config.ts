@@ -55,8 +55,8 @@ export function getAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
 }
 
 /**
- * Per-protocol capability matrix. Text protocols and speech-to-text protocols are distinct
- * families: a transcription protocol never claims a text capability and vice versa.
+ * Per-protocol capability matrix. Text, transcription and synthesis wire protocols are separate
+ * families; durable operations execute only through their dedicated domain gateway paths.
  */
 export const PROTOCOL_CAPABILITIES: Readonly<Record<AiProtocol, readonly AiCapability[]>> = Object.freeze({
   openai_chat: ['text_generation', 'structured_json', 'translation', 'recap'],
@@ -68,6 +68,8 @@ export const PROTOCOL_CAPABILITIES: Readonly<Record<AiProtocol, readonly AiCapab
   openai_compatible_transcriptions: ['speech_to_text'],
   elevenlabs_transcriptions: ['speech_to_text'],
   mock_transcriptions: ['speech_to_text'],
+  vibi_tts: ['text_to_speech'],
+  mock_tts: ['text_to_speech'],
 })
 
 export const PROVIDER_BASE_URL_LIMITS = Object.freeze({ minLength: 8, maxLength: 512 })

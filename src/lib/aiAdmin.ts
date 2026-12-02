@@ -4,6 +4,7 @@ import {
   aiProtocolSchema, aiRouteDtoSchema, aiUsageSummarySchema,
 } from '../../shared/ai'
 import { MediaApiError } from './media'
+import { voiceConfigSchema } from '../../shared/voice'
 
 export type { AiProviderDto, AiModelDto, AiRouteDto, AiConnectionTestResult, AiGenerateResult, AiProtocol, AiCapability, AiPurpose } from '../../shared/ai'
 
@@ -14,6 +15,9 @@ const modelEnvelope = z.object({ model: aiModelDtoSchema })
 const routes = z.object({ routes: z.array(aiRouteDtoSchema) })
 const routeEnvelope = z.object({ route: aiRouteDtoSchema })
 const testResult = z.object({ result: aiConnectionTestResultSchema })
+const voiceDto = voiceConfigSchema.extend({ id: z.string().uuid(), providerId: z.string().uuid() })
+const voices = z.object({ voices: z.array(voiceDto) })
+const voiceEnvelope = z.object({ voice: voiceDto })
 const health = z.object({ checks: z.array(z.object({ result: z.string(), kind: z.string(), latencyMs: z.number().nullable(), modelCount: z.number().nullable(), checkedAt: z.string() })) })
 const catalogue = z.object({
   protocols: z.array(z.object({ protocol: aiProtocolSchema, implemented: z.boolean(), capabilities: z.array(aiCapabilitySchema) })),
@@ -60,6 +64,10 @@ export const aiAdminApi = {
   createModel: (providerId: string, body: Record<string, unknown>, signal?: AbortSignal) => request(`${base}/providers/${encodeURIComponent(providerId)}/models`, modelEnvelope, 'POST', body, signal),
   updateModel: (id: string, body: Record<string, unknown>, signal?: AbortSignal) => request(`${base}/models/${encodeURIComponent(id)}`, modelEnvelope, 'PATCH', body, signal),
   removeModel: (id: string, signal?: AbortSignal) => request(`${base}/models/${encodeURIComponent(id)}`, z.object({}), 'DELETE', {}, signal),
+  voices: (signal?: AbortSignal) => request(`${base}/voices`, voices, 'GET', undefined, signal),
+  createVoice: (body: Record<string, unknown>) => request(`${base}/voices`, voiceEnvelope, 'POST', body),
+  updateVoice: (id: string, body: Record<string, unknown>) => request(`${base}/voices/${encodeURIComponent(id)}`, voiceEnvelope, 'PATCH', body),
+  removeVoice: (id: string) => request(`${base}/voices/${encodeURIComponent(id)}`, z.object({}), 'DELETE', {}),
   routes: (signal?: AbortSignal) => request(`${base}/routes`, routes, 'GET', undefined, signal),
   setRoute: (body: Record<string, unknown>, signal?: AbortSignal) => request(`${base}/routes`, routeEnvelope, 'PUT', body, signal),
   usage: (window: '24h' | '7d' | '30d', signal?: AbortSignal) => request(`${base}/usage?window=${window}`, aiUsageSummarySchema, 'GET', undefined, signal),

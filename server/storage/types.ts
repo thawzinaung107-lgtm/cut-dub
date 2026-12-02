@@ -15,7 +15,7 @@ export interface SignedUrl extends SignedDownload { headers: Record<string, stri
 export interface MultipartAddress { key: string; uploadId: string }
 export interface StreamRequest { key: string; etag: string; expectedSize: number; range?: { start: number; length: number }; signal?: AbortSignal }
 export interface PromoteRequest { stagingKey: string; finalKey: string; etag: string; size: number; mimeType: string; metadata: Record<string, string> }
-export interface GeneratedUpload { key: string; source: AsyncIterable<Uint8Array>; size: number; mimeType: 'image/jpeg' | 'audio/wav' | 'video/mp4' | 'application/json'; checksum: string; signal?: AbortSignal }
+export interface GeneratedUpload { key: string; source: AsyncIterable<Uint8Array>; size: number; mimeType: 'image/jpeg' | 'audio/wav' | 'audio/x-wav' | 'audio/mpeg' | 'audio/mp3' | 'audio/aac' | 'audio/ogg' | 'audio/flac' | 'audio/mp4' | 'application/octet-stream' | 'video/mp4' | 'application/json'; checksum: string; signal?: AbortSignal }
 
 /** Application-owned random keys only. Never expose write URLs for final/ keys.
  * The media service serializes each session and persists its deterministic final key.

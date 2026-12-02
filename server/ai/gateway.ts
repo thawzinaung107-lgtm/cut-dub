@@ -14,6 +14,9 @@ import { TRANSLATION_ADAPTER_VERSION, TRANSLATION_CONTRACT_VERSION, TRANSLATION_
 import { createTranslationAdapter, type TranslationCallOptions, type TranslationResult } from './translation-adapters.js'
 import { RECAP_ADAPTER_VERSION, RECAP_CONTRACT_VERSION, RECAP_PROMPT_VERSION, type RecapSourceSegment, type RecapStyle, type RecapLength } from '../../shared/recap.js'
 import { createRecapAdapter, type RecapCallOptions, type RecapResult } from './recap-adapters.js'
+import { isVoiceProtocol, type VoiceProtocol } from '../../shared/ai.js'
+import { VOICE_CONTRACT_VERSION, VOICE_ADAPTER_VERSION, type VoiceConfig } from '../../shared/voice.js'
+import { createVoiceAdapter, type VoiceResult } from './voice-adapters.js'
 
 export class AiGatewayError extends Error {
   constructor(public readonly code: string, public readonly retryable: boolean, public readonly status: 400 | 404 | 409 | 429 | 503 = 503) { super(code); this.name = 'AiGatewayError' }
@@ -105,7 +108,7 @@ export async function generateText(ownerId: string | null, rawRequest: unknown, 
   const parsed = aiGenerateRequestSchema.safeParse(rawRequest)
   if (!parsed.success) throw new AiGatewayError('AI_REQUEST_INVALID', false, 400)
   const request = parsed.data
-  if (request.purpose === 'recap_script' || ['speech_to_text', 'translation', 'recap'].includes(aiPurposeCapability[request.purpose])) throw new AiGatewayError('AI_CAPABILITY_NOT_IMPLEMENTED', false, 503)
+  if (request.purpose === 'recap_script' || ['speech_to_text', 'translation', 'recap', 'text_to_speech'].includes(aiPurposeCapability[request.purpose])) throw new AiGatewayError('AI_CAPABILITY_NOT_IMPLEMENTED', false, 503)
   const config = getAiConfig()
   if (config.killSwitch) throw new AiGatewayError('AI_PROVIDER_DISABLED', false, 503)
   await assertBudget(ownerId)
@@ -334,4 +337,61 @@ export async function executeRecapBatch(input: {
   })
   const options: RecapCallOptions = { signal: input.signal, correlationId: input.correlationId, maxRequestMs: config.maxRequestMs, maxResponseBytes: config.maxResponseBytes, fetchImpl: input.fetchImpl }
   return adapter.recap({ sourceLanguage: input.sourceLanguage, targetLanguage: input.targetLanguage, style: input.style, length: input.length, segments: input.segments }, options)
+}
+
+/** Non-secret, immutable execution and configured USD character price. */
+export interface VoiceProviderSnapshot {
+  providerId: string; provider: string; modelRecordId: string; model: string; protocol: VoiceProtocol
+  baseUrl: string; requestTimeoutMs: number; pricePer1000Characters: string; contractVersion: 1; adapterVersion: 1
+}
+const voiceSnapshotSchema = z.object({
+  providerId: z.string().uuid(), provider: z.string().min(1), modelRecordId: z.string().uuid(), model: z.string().min(1),
+  protocol: z.enum(['vibi_tts', 'mock_tts']), baseUrl: z.string().url(), requestTimeoutMs: z.number().int().positive(),
+  pricePer1000Characters: z.string().regex(/^\d{1,12}(?:\.\d{1,6})?$/), contractVersion: z.literal(VOICE_CONTRACT_VERSION), adapterVersion: z.literal(VOICE_ADAPTER_VERSION),
+}).strict()
+/** New work uses only the enabled voice primary; a config must match that exact model. */
+export async function resolveVoiceProvider(client?: PoolClient, pinned?: VoiceProviderSnapshot, modelRecordId?: string): Promise<VoiceProviderSnapshot> {
+  if (getAiConfig().killSwitch) throw new AiGatewayError('AI_PROVIDER_DISABLED', false)
+  const db = client ?? pool
+  let selected: string
+  if (pinned) {
+    if (!voiceSnapshotSchema.safeParse(pinned).success) throw new AiGatewayError('AI_REQUEST_INVALID', false, 400)
+    selected = pinned.modelRecordId
+    if (modelRecordId && modelRecordId !== selected) throw new AiGatewayError('VOICE_CONFIG_INVALID', false, 409)
+  } else {
+    const { rows: [route] } = await db.query<RouteRow>("SELECT * FROM ai_capability_routes WHERE purpose='voice' AND enabled=true")
+    if (!route?.primary_model_id) throw new AiGatewayError('AI_ROUTE_UNAVAILABLE', false)
+    selected = route.primary_model_id
+    if (modelRecordId && selected !== modelRecordId) throw new AiGatewayError('VOICE_CONFIG_INVALID', false, 409)
+  }
+  const { rows: [model] } = await db.query<ModelExecution & { pricing_currency: string | null; pricing_unit: string | null; price_per_1000_characters: string | null }>(`SELECT m.*,p.id AS provider_id,p.name AS provider_name,p.protocol,p.base_url,p.enabled AS provider_enabled,p.credential_ciphertext,p.request_timeout_ms,p.max_retries
+    FROM ai_models m JOIN ai_providers p ON p.id=m.provider_id WHERE m.id=$1`, [selected])
+  if (!model) throw new AiGatewayError('AI_ROUTE_UNAVAILABLE', false)
+  if (!model.provider_enabled) throw new AiGatewayError('AI_PROVIDER_DISABLED', false)
+  if (!model.enabled) throw new AiGatewayError('AI_MODEL_DISABLED', false)
+  if (!model.capabilities.includes('text_to_speech') || !isVoiceProtocol(model.protocol)) throw new AiGatewayError('AI_CAPABILITY_UNSUPPORTED', false)
+  if (pinned && (model.provider_id !== pinned.providerId || model.model_id !== pinned.model || model.protocol !== pinned.protocol || model.base_url !== pinned.baseUrl)) throw new AiGatewayError('VOICE_PROVIDER_CHANGED', false, 409)
+  if (model.protocol !== 'mock_tts') {
+    if (!model.credential_ciphertext) throw new AiGatewayError('AI_CREDENTIAL_UNAVAILABLE', false)
+    try { decryptCredential(model.credential_ciphertext, getCredentialKeys()) } catch { throw new AiGatewayError('AI_CREDENTIAL_UNAVAILABLE', false) }
+  }
+  if (pinned) return pinned
+  if (model.pricing_currency !== 'USD' || model.pricing_unit !== 'per_1000_characters' || model.price_per_1000_characters === null) throw new AiGatewayError('AI_PRICING_REQUIRED', false)
+  const snapshot = voiceSnapshotSchema.safeParse({ providerId: model.provider_id, provider: model.provider_name, modelRecordId: model.id, model: model.model_id, protocol: model.protocol, baseUrl: model.base_url, requestTimeoutMs: model.request_timeout_ms, pricePer1000Characters: model.price_per_1000_characters, contractVersion: VOICE_CONTRACT_VERSION, adapterVersion: VOICE_ADAPTER_VERSION })
+  if (!snapshot.success) throw new AiGatewayError('VOICE_PROVIDER_LIMIT', false)
+  return snapshot.data
+}
+/** Exactly one synthesis; durable retry and settlement belong to the voice domain. */
+export async function executeVoiceLine(input: { provider: VoiceProviderSnapshot; voice: VoiceConfig; text: string; signal?: AbortSignal; correlationId?: string; fetchImpl?: typeof fetch }): Promise<VoiceResult> {
+  const admitted = await resolveVoiceProvider(undefined, input.provider, input.voice.modelRecordId)
+  const current = await getProviderRow(admitted.providerId)
+  if (getAiConfig().killSwitch || !current.enabled) throw new AiGatewayError('AI_PROVIDER_DISABLED', false)
+  if (current.protocol !== admitted.protocol || current.base_url !== admitted.baseUrl) throw new AiGatewayError('VOICE_PROVIDER_CHANGED', false, 409)
+  let apiKey = ''
+  if (admitted.protocol !== 'mock_tts') {
+    try { apiKey = current.credential_ciphertext ? decryptCredential(current.credential_ciphertext, getCredentialKeys()) : '' } catch { throw new AiGatewayError('AI_CREDENTIAL_UNAVAILABLE', false) }
+    if (!apiKey) throw new AiGatewayError('AI_CREDENTIAL_UNAVAILABLE', false)
+  }
+  const config = getAiConfig()
+  return createVoiceAdapter({ protocol: admitted.protocol, baseUrl: admitted.baseUrl, providerId: admitted.providerId, modelRecordId: admitted.modelRecordId, modelId: admitted.model, apiKey, requestTimeoutMs: admitted.requestTimeoutMs, destinationPolicy: getDestinationPolicy() }).synthesize(input.voice, input.text, { signal: input.signal, correlationId: input.correlationId, fetchImpl: input.fetchImpl, maxRequestMs: config.maxRequestMs, maxResponseBytes: config.maxResponseBytes })
 }

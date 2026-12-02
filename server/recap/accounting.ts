@@ -22,7 +22,8 @@ export async function reserveRecapBudget(client: PoolClient, run: RecapRunRow, a
    (SELECT coalesce(sum(estimated_cost_micros),0) FROM ai_request_usage WHERE ($1::uuid IS NULL OR owner_id=$1) AND created_at>=now()-interval '24 hours') +
    (SELECT coalesce(sum(reserved_micros),0) FROM transcription_budget_reservations WHERE ($1::uuid IS NULL OR owner_id=$1) AND state='reserved') +
    (SELECT coalesce(sum(reserved_micros),0) FROM translation_budget_reservations WHERE ($1::uuid IS NULL OR owner_id=$1) AND state='reserved') +
-   (SELECT coalesce(sum(reserved_micros),0) FROM recap_budget_reservations WHERE ($1::uuid IS NULL OR owner_id=$1) AND state='reserved'))::text AS total`, [ownerId])
+   (SELECT coalesce(sum(reserved_micros),0) FROM recap_budget_reservations WHERE ($1::uuid IS NULL OR owner_id=$1) AND state='reserved') +
+   (SELECT coalesce(sum(reserved_micros),0) FROM voice_budget_reservations WHERE ($1::uuid IS NULL OR owner_id=$1) AND state='reserved'))::text AS total`, [ownerId])
   if (BigInt(row!.total) + micros > limit) throw new RecapError(429, 'AI_BUDGET_EXCEEDED')
  }
  await client.query('INSERT INTO recap_budget_reservations(attempt_id,owner_id,reserved_micros) VALUES($1,$2,$3)', [attemptId, run.owner_id, micros.toString()])

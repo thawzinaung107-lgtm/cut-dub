@@ -29,3 +29,7 @@ var/phase4c-*.log
 var/phase4d-build/
 var/phase4d-mail/
 var/phase4d-*.log
+var/phase4e-evidence/
+var/phase4e-build/
+var/phase4e-mail/
+var/voice-work/

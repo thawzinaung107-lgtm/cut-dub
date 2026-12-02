@@ -1,12 +1,13 @@
 import type { FastifyError, FastifyInstance, FastifyRequest } from 'fastify'
 import { ZodError } from 'zod'
 import { z } from 'zod'
-import { aiCapabilityImplemented, aiPurposeSchema, CAPABILITIES, IMPLEMENTED_CAPABILITIES, IMPLEMENTED_PROTOCOLS, IMPLEMENTED_TRANSCRIPTION_PROTOCOLS, isTranscriptionProtocol, type AiCapability, type AiProtocol, type AiPurpose } from '../../shared/ai.js'
+import { aiCapabilityImplemented, aiPurposeSchema, CAPABILITIES, IMPLEMENTED_CAPABILITIES, IMPLEMENTED_PROTOCOLS, IMPLEMENTED_TRANSCRIPTION_PROTOCOLS, VOICE_PROTOCOLS, isVoiceProtocol, isTranscriptionProtocol, type AiCapability, type AiProtocol, type AiPurpose } from '../../shared/ai.js'
 import { requireAuth, requireCsrf, requireRole } from '../auth/routes.js'
 import { pool } from '../../db/client.js'
 import {
   AiAdminError, clearProviderCredential, createModel, createProvider, deleteModel, deleteProvider,
   listModels, listProviders, listRoutes, setProviderCredential, setRoute, updateModel, updateProvider,
+  listVoiceConfigs, createVoiceConfig, updateVoiceConfig, deleteVoiceConfig,
 } from './service.js'
 import { testConnection } from './connection-test.js'
 import { PROTOCOL_CAPABILITIES } from './config.js'
@@ -42,14 +43,13 @@ export async function registerAiRoutes(app: FastifyInstance): Promise<void> {
   const base = '/api/v1/admin/ai'
 
   // Honest capability catalogue: the UI must be able to say "interface only", never imply support.
-  // A protocol counts as implemented when either its text-generation or its speech-to-text adapter
-  // exists; the two families are separate and are reported separately.
+  // Dedicated text, transcription and synthesis adapters are reported by their protocol family.
   app.get(`${base}/catalogue`, adminRead, async () => ({
     protocols: (Object.keys(PROTOCOL_CAPABILITIES) as AiProtocol[]).map((protocol) => ({
       protocol,
-      implemented: IMPLEMENTED_PROTOCOLS.includes(protocol) || IMPLEMENTED_TRANSCRIPTION_PROTOCOLS.includes(protocol),
+      implemented: IMPLEMENTED_PROTOCOLS.includes(protocol) || IMPLEMENTED_TRANSCRIPTION_PROTOCOLS.includes(protocol) || (VOICE_PROTOCOLS as readonly string[]).includes(protocol),
       capabilities: PROTOCOL_CAPABILITIES[protocol],
-      family: isTranscriptionProtocol(protocol) ? 'speech_to_text' : 'text_generation',
+      family: isVoiceProtocol(protocol) ? 'text_to_speech' : isTranscriptionProtocol(protocol) ? 'speech_to_text' : 'text_generation',
     })),
     capabilities: (CAPABILITIES as readonly AiCapability[]).map((capability) => ({ capability, implemented: aiCapabilityImplemented(capability) })),
     implementedCapabilities: IMPLEMENTED_CAPABILITIES,
@@ -75,6 +75,11 @@ export async function registerAiRoutes(app: FastifyInstance): Promise<void> {
   app.patch(`${base}/models/:id`, adminWrite, async (request) => ({ model: await updateModel(request.user!.id, parse(modelParams, request.params).id, request.body) }))
   app.delete(`${base}/models/:id`, adminWrite, async (request, reply) => { parse(emptyBody, request.body ?? {}); await deleteModel(request.user!.id, parse(modelParams, request.params).id); return reply.code(204).send() })
 
+  app.get(`${base}/voices`, adminRead, async () => ({ voices: await listVoiceConfigs() }))
+  app.post(`${base}/voices`, adminWrite, async (request, reply) => reply.code(201).send({ voice: await createVoiceConfig(request.user!.id, request.body) }))
+  app.patch(`${base}/voices/:id`, adminWrite, async (request) => ({ voice: await updateVoiceConfig(request.user!.id, parse(modelParams, request.params).id, request.body) }))
+  app.delete(`${base}/voices/:id`, adminWrite, async (request, reply) => { parse(emptyBody, request.body ?? {}); await deleteVoiceConfig(request.user!.id, parse(modelParams, request.params).id); return reply.code(204).send() })
+
   app.get(`${base}/routes`, adminRead, async () => ({ routes: await listRoutes() }))
   app.put(`${base}/routes`, adminWrite, async (request) => ({ route: await setRoute(request.user!.id, request.body) }))
   app.get(`${base}/routes/preview`, adminRead, async (request) => {
@@ -85,12 +90,12 @@ export async function registerAiRoutes(app: FastifyInstance): Promise<void> {
     const query = z.object({ window: z.enum(['24h', '7d', '30d']).default('24h') }).strict().safeParse(request.query)
     const window = query.success ? query.data.window : '24h'
     const hours = window === '24h' ? 24 : window === '7d' ? 168 : 720
-    const { rows } = await pool.query<{ purpose: string; requests: string; input_tokens: string; output_tokens: string; cost: string | null }>(`SELECT purpose,count(*)::text AS requests,coalesce(sum(input_tokens),0)::text AS input_tokens,coalesce(sum(output_tokens),0)::text AS output_tokens,coalesce(sum(estimated_cost_micros),0)::text AS cost FROM ai_request_usage WHERE created_at >= now()-($1::int * interval '1 hour') GROUP BY purpose ORDER BY purpose`, [hours])
+    const { rows } = await pool.query<{ purpose: string; requests: string; input_tokens: string; output_tokens: string; characters: string; cost: string | null }>(`SELECT purpose,count(*)::text AS requests,coalesce(sum(input_tokens),0)::text AS input_tokens,coalesce(sum(output_tokens),0)::text AS output_tokens,coalesce(sum(characters),0)::text AS characters,coalesce(sum(estimated_cost_micros),0)::text AS cost FROM ai_request_usage WHERE created_at >= now()-($1::int * interval '1 hour') GROUP BY purpose ORDER BY purpose`, [hours])
     const total = rows.reduce((sum, row) => sum + BigInt(row.cost ?? '0'), 0n)
     const requests = rows.reduce((sum, row) => sum + Number(row.requests), 0)
     const inputTokens = rows.reduce((sum, row) => sum + Number(row.input_tokens), 0)
     const outputTokens = rows.reduce((sum, row) => sum + Number(row.output_tokens), 0)
-    return { window, requests, inputTokens, outputTokens, estimatedCostUsd: microsToUsd(total), byPurpose: rows.map((row) => ({ purpose: row.purpose, requests: Number(row.requests), estimatedCostUsd: microsToUsd(BigInt(row.cost ?? '0')) })) }
+    return { window, requests, inputTokens, outputTokens, characters: rows.reduce((sum, row) => sum + Number(row.characters), 0), estimatedCostUsd: microsToUsd(total), byPurpose: rows.map((row) => ({ purpose: row.purpose, requests: Number(row.requests), estimatedCostUsd: microsToUsd(BigInt(row.cost ?? '0')) })) }
   })
 
   // Gateway execution surface. Phase 4A implements text and structured output only; other

@@ -2,7 +2,7 @@
 
 ## Phase gates
 
-Current approved development scope is Phase 4D — Recap script generation, following the delivered Phase 4A gateway, Phase 4B transcription engine and Phase 4C translation engine. Approval covers recap generation, immutable editing, durable execution/accounting, bilingual UI, tests and documentation. Stop before voice synthesis, dubbing, alignment, Remotion, rendering, billing, payments or production deployment. Each phase requires executed evidence, not implementation-only claims.
+Current approved development scope is Phase 4E — Voice synthesis and dubbing, following the delivered Phase 4A gateway, Phase 4B transcription, Phase 4C translation and Phase 4D recap engines. Approval covers configured voices, durable synthesis/accounting, measured audio normalization/placement/assembly, immutable regeneration, cached previews, bilingual UI, tests and documentation. Stop before Remotion, video composition/rendering, billing, payments or production deployment. Each phase requires executed evidence, not implementation-only claims.
 
 ## Priority model
 
@@ -229,4 +229,18 @@ Approved scope: movie-recap narration from a selected published transcript revis
 Acceptance requires executed recap unit/integration/API checks, existing translation and AI gateway regressions, server typecheck, production build and supported synthetic EN/MY browser scenarios. Results and limitations are recorded in `PHASE_4D_REPORT.md`; contracts, API/export format, configuration and recovery policy are in `RECAP_ARCHITECTURE.md`. Synthetic `MOCK_RECAP` output proves execution behavior only; it does not establish commercial narration quality or linguistic accuracy.
 
 Stop boundary: Phase 4D only. No voice synthesis, dubbing, alignment, Remotion, rendering, billing, payments, production deployment, service restart, commit or push. Preserve migration 0011, source snapshots, script revisions, attempts and accounting on application rollback. Changes remain uncommitted for review.
+
+## Phase 4E — Voice synthesis and dubbing
+
+Approved scope: voice configuration records tied to gateway provider/model; dedicated versioned `vibi_tts` and deterministic playable `mock_tts` adapters with purpose `voice`; additive `0012_phase4e_voice.sql`; completed recap script-version pinning; owner/idempotency/semantic alias reuse; durable line batches, attempts, outbox, leases, BullMQ dispatch and conservative recovery; character reserve/reconcile internal USD accounting; owner-private raw and loudness-normalized artifacts with real FFprobe duration; deterministic sequential placement with advisory overflow; one combined voiceover WAV and synchronized SRT/VTT; immutable single-line regeneration reusing unchanged audio; consented cached voice previews; owner-scoped API and English/Myanmar Dubbing panel in Transcript Studio; Super Admin voice controls.
+
+Normalization defaults to integrated −16 LUFS and true peak −1 dB. Placements use measured normalized durations and a configurable 200,000 µs gap, never trim, pad or accelerate individual speech to advisory windows. Full voice/provider/configuration/version provenance remains pinned. Unknown sent outcomes cannot be blindly retried. Historical dubbing versions remain readable while newer work runs or fails.
+
+Verification evidence is recorded in `PHASE_4E_REPORT.md`; module/API/configuration/recovery details are in `VOICE_ARCHITECTURE.md`. Synthetic tones prove media execution, synchronization and provenance, not speech quality or commercial billing accuracy.
+
+Stop boundary: no Remotion, video composition/rendering, billing, payments or production deployment. No service restart, commit, push or branch change. Preserve migration 0012, pinned scripts/voices, raw/normalized/combined artifacts, immutable versions, attempts and accounting on application rollback. Changes remain uncommitted for review.
+
+The Phase 4E stop boundary supersedes the historical Phase 4D boundary for this branch; retain both records for rollback review.
+
+Phase 4D scope is superseded by this Phase 4E gate and report; keep the historical Phase 4D stop boundary as recorded evidence.
 

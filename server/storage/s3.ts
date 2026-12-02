@@ -13,6 +13,7 @@ const trustedMimes: Record<string, true> = {
   'video/mp4': true, 'video/webm': true, 'video/quicktime': true,
   'video/x-matroska': true, 'video/matroska': true,
   'audio/mpeg': true, 'audio/wav': true, 'audio/x-wav': true, 'audio/mp4': true,
+  'audio/mp3': true, 'audio/aac': true, 'audio/ogg': true, 'audio/flac': true, 'application/octet-stream': true,
   'image/jpeg': true, 'image/png': true, 'image/webp': true, 'application/json': true,
 }
 

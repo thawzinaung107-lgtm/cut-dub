@@ -5,6 +5,7 @@ import './Workspace.css'
 import TranscriptStudio, { type TranscriptSegment as StudioSegment, type TranscriptStudioStatus } from './TranscriptStudio'
 import TranslationPanel from './TranslationPanel'
 import RecapPanel from './RecapPanel'
+import DubbingPanel from './DubbingPanel'
 import { mediaApi, type Asset } from '../lib/media'
 import { pipelineApi } from '../lib/pipeline'
 import { transcriptionApi, transcriptionErrorCode, type TranscriptionEstimate, type TranscriptSegment, type TranscriptVersion, type TranscriptionRun } from '../lib/transcription'
@@ -361,6 +362,7 @@ export default function TranscriptWorkspace({ projectId, onExit }: Props) {
       />
       <TranslationPanel projectId={projectId} transcriptRunId={run?.id ?? null} sourceVersions={versions} selectedSourceVersion={activeVersion} sourceLanguage={run?.language ?? null} />
       <RecapPanel projectId={projectId} transcriptRunId={run?.id ?? null} sourceVersions={versions} selectedSourceVersion={activeVersion} sourceLanguage={run?.language ?? null} />
+      <DubbingPanel projectId={projectId} />
     </div>
     <dialog ref={historyRef} aria-labelledby="transcript-history-title" className="workspace-history" onCancel={() => setHistoryOpen(false)}>
       <div className="flex items-center justify-between gap-3"><h2 id="transcript-history-title">{t('versions')}</h2><button className="project-secondary" onClick={() => setHistoryOpen(false)}>{t('close')}</button></div>

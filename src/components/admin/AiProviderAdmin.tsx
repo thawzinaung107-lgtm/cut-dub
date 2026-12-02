@@ -4,14 +4,15 @@ import { useTranslation } from 'react-i18next'
 import { mediaErrorCode } from '../../lib/media'
 import { aiAdminApi, type AiCatalogue, type AiModelDto, type AiProviderDto, type AiProtocol, type AiRouteDto } from '../../lib/aiAdmin'
 import './ai-admin.css'
+import type { VoiceConfig } from '../../../shared/voice'
 
 /** Example URL shown as field guidance; kept out of JSX so it is not treated as UI copy. */
 const baseUrlPlaceholder = 'https://api.example.com'
-const PURPOSES = ['transcription', 'vision_analysis', 'recap_script', 'translation', 'recap', 'subtitle_refinement', 'voice_generation', 'clip_selection'] as const
+const PURPOSES = ['transcription', 'vision_analysis', 'recap_script', 'translation', 'recap', 'subtitle_refinement', 'voice', 'voice_generation', 'clip_selection'] as const
 /** Empty option means "unknown": the server stores null rather than a guessed default. */
-const PRICING_UNITS = ['none', 'per_million_tokens', 'per_audio_minute', 'per_audio_second', 'per_request'] as const
+const PRICING_UNITS = ['none', 'per_million_tokens', 'per_audio_minute', 'per_audio_second', 'per_request', 'per_1000_characters'] as const
 const TIMESTAMP_GRANULARITIES = ['none', 'segment', 'word', 'character'] as const
-type Tab = 'providers' | 'routing' | 'usage'
+type Tab = 'providers' | 'voices' | 'routing' | 'usage'
 
 interface Draft {
   name: string; providerType: string; protocol: AiProtocol; baseUrl: string; apiKey: string
@@ -26,7 +27,11 @@ export default function AiProviderAdmin() {
   const [providers, setProviders] = useState<AiProviderDto[]>([])
   const [models, setModels] = useState<AiModelDto[]>([])
   const [routes, setRoutes] = useState<AiRouteDto[]>([])
-  const [usage, setUsage] = useState<{ window: string; requests: number; inputTokens: number; outputTokens: number; estimatedCostUsd: string; byPurpose: { purpose: string; requests: number; estimatedCostUsd: string }[] } | null>(null)
+  const [voices, setVoices] = useState<VoiceConfig[]>([])
+  const [voiceEditing, setVoiceEditing] = useState<string | null>(null)
+  const [voiceDraft, setVoiceDraft] = useState<{ modelRecordId: string; voiceId: string; displayName: string; language: string; modelId: string; languageCode: string; settings: string; enabled: boolean } | null>(null)
+  const [characterPrice, setCharacterPrice] = useState('')
+  const [usage, setUsage] = useState<{ window: string; requests: number; inputTokens: number; outputTokens: number; characters: number; estimatedCostUsd: string; byPurpose: { purpose: string; requests: number; estimatedCostUsd: string }[] } | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [editing, setEditing] = useState<AiProviderDto | null>(null)
   const [credentialFor, setCredentialFor] = useState<AiProviderDto | null>(null)
@@ -41,9 +46,10 @@ export default function AiProviderAdmin() {
 
   const load = useCallback(async (signal: AbortSignal) => {
     try {
-      const [cat, list, routeList, modelList] = await Promise.all([aiAdminApi.catalogue(signal), aiAdminApi.providers(signal), aiAdminApi.routes(signal), aiAdminApi.models(undefined, signal)])
+      const [cat, list, routeList, modelList, voiceList] = await Promise.all([aiAdminApi.catalogue(signal), aiAdminApi.providers(signal), aiAdminApi.routes(signal), aiAdminApi.models(undefined, signal), aiAdminApi.voices(signal)])
       if (signal.aborted) return
       setCatalogue(cat); setProviders(list.providers); setRoutes(routeList.routes); setModels(modelList.models); setError('')
+      setVoices(voiceList.voices)
     } catch (failure) { if (!signal.aborted) setError(mediaErrorCode(failure)) }
   }, [])
   useEffect(() => { const controller = new AbortController(); life.current = controller; void load(controller.signal); return () => controller.abort() }, [load])
@@ -72,7 +78,7 @@ export default function AiProviderAdmin() {
       <span className="ai-admin-scope">{t('superAdminOnly')}</span>
     </header>
     <div className="ai-admin-tabs" role="tablist" aria-label={t('title')}>
-      {(['providers', 'routing', 'usage'] as const).map((value) => <button key={value} role="tab" type="button" aria-selected={tab === value} className={tab === value ? 'is-active' : ''} onClick={() => setTab(value)}>{t(`tabs.${value}`)}</button>)}
+      {(['providers', 'voices', 'routing', 'usage'] as const).map((value) => <button key={value} role="tab" type="button" aria-selected={tab === value} className={tab === value ? 'is-active' : ''} onClick={() => setTab(value)}>{t(`tabs.${value}`)}</button>)}
     </div>
     {errorText && <p role="alert" className="media-error">{errorText}</p>}
     {notice && <p role="status" className="ai-admin-notice">{t(`notice.${notice}`)}</p>}
@@ -123,7 +129,7 @@ export default function AiProviderAdmin() {
             <button type="button" className="project-secondary" disabled={busy} onClick={() => void act(() => aiAdminApi.updateProvider(provider.id, { enabled: !provider.enabled }), provider.enabled ? 'providerDisabled' : 'providerEnabled')}>{provider.enabled ? t('disable') : t('enable')}</button>
             <button type="button" className="project-secondary" disabled={busy} onClick={() => { setCredentialFor(provider); setCredentialValue('') }}>{provider.credentialMask ? t('replaceKey') : t('addKey')}</button>
             <button type="button" className="project-secondary" disabled={busy} onClick={() => void act(async () => { const result = await aiAdminApi.testProvider(provider.id); if (!result) return; setTestResults((current) => ({ ...current, [provider.id]: result.result })) }, 'connectionTested')}>{t('testConnection')}</button>
-            <button type="button" className="project-secondary" disabled={busy} onClick={() => { setModelFor(provider); setModelDraft({ modelId: '', displayName: '', capabilities: [], priority: 100, enabled: false, contextWindow: '', maxOutputTokens: '', inputCostPerMillion: '', outputCostPerMillion: '', pricingCurrency: 'USD', pricingUnit: '', audioCostPerMinute: '', supportedLanguages: '', supportedAudioFormats: '', maxAudioBytes: '', maxAudioSeconds: '', timestampGranularity: '', supportsLanguageDetection: false, supportsDiarization: false }) }}>{t('addModel')}</button>
+            <button type="button" className="project-secondary" disabled={busy} onClick={() => { setCharacterPrice(''); setModelFor(provider); setModelDraft({ modelId: '', displayName: '', capabilities: [], priority: 100, enabled: false, contextWindow: '', maxOutputTokens: '', inputCostPerMillion: '', outputCostPerMillion: '', pricingCurrency: 'USD', pricingUnit: '', audioCostPerMinute: '', supportedLanguages: '', supportedAudioFormats: '', maxAudioBytes: '', maxAudioSeconds: '', timestampGranularity: '', supportsLanguageDetection: false, supportsDiarization: false }) }}>{t('addModel')}</button>
             <button type="button" className="project-secondary" disabled={busy} onClick={() => void act(() => aiAdminApi.removeProvider(provider.id), 'providerRemoved')}>{t('remove')}</button>
           </div>
           <ul className="ai-admin-models">
@@ -152,7 +158,8 @@ export default function AiProviderAdmin() {
         event.preventDefault()
         const numeric = (value: string) => value.trim() === '' ? null : Number(value)
         const list = (value: string) => value.trim() ? value.split(',').map((item) => item.trim()).filter(Boolean) : null
-        void act(() => aiAdminApi.createModel(modelFor.id, { modelId: modelDraft.modelId.trim(), displayName: modelDraft.displayName.trim(), capabilities: modelDraft.capabilities, priority: modelDraft.priority, enabled: modelDraft.enabled, contextWindow: numeric(modelDraft.contextWindow), maxOutputTokens: numeric(modelDraft.maxOutputTokens), inputCostPerMillion: modelDraft.inputCostPerMillion.trim() || null, outputCostPerMillion: modelDraft.outputCostPerMillion.trim() || null, pricingCurrency: modelDraft.inputCostPerMillion.trim() ? modelDraft.pricingCurrency : null, pricingUnit: modelDraft.pricingUnit || null, audioCostPerMinute: modelDraft.audioCostPerMinute.trim() || null, supportedLanguages: list(modelDraft.supportedLanguages), supportedAudioFormats: list(modelDraft.supportedAudioFormats), maxAudioBytes: numeric(modelDraft.maxAudioBytes), maxAudioSeconds: numeric(modelDraft.maxAudioSeconds), timestampGranularity: modelDraft.timestampGranularity || null, supportsLanguageDetection: modelDraft.supportsLanguageDetection, supportsDiarization: modelDraft.supportsDiarization }), 'modelCreated').then(() => setModelFor(null))
+        if (characterPrice && !/^\d{1,12}(?:\.\d{1,6})?$/.test(characterPrice)) { setError('INVALID_AI_REQUEST'); return }
+        void act(() => aiAdminApi.createModel(modelFor.id, { modelId: modelDraft.modelId.trim(), displayName: modelDraft.displayName.trim(), capabilities: modelDraft.capabilities, priority: modelDraft.priority, enabled: modelDraft.enabled, contextWindow: numeric(modelDraft.contextWindow), maxOutputTokens: numeric(modelDraft.maxOutputTokens), inputCostPerMillion: modelDraft.inputCostPerMillion.trim() || null, outputCostPerMillion: modelDraft.outputCostPerMillion.trim() || null, pricingCurrency: modelDraft.inputCostPerMillion.trim() || modelDraft.audioCostPerMinute.trim() || characterPrice.trim() ? modelDraft.pricingCurrency : null, pricingUnit: modelDraft.pricingUnit || null, pricePer1000Characters: characterPrice.trim() || null, audioCostPerMinute: modelDraft.audioCostPerMinute.trim() || null, supportedLanguages: list(modelDraft.supportedLanguages), supportedAudioFormats: list(modelDraft.supportedAudioFormats), maxAudioBytes: numeric(modelDraft.maxAudioBytes), maxAudioSeconds: numeric(modelDraft.maxAudioSeconds), timestampGranularity: modelDraft.timestampGranularity || null, supportsLanguageDetection: modelDraft.supportsLanguageDetection, supportsDiarization: modelDraft.supportsDiarization }), 'modelCreated').then(() => { setModelFor(null); setCharacterPrice('') })
       }}>
         <h2>{t('newModel', { name: modelFor.name })}</h2>
         <div className="ai-admin-grid">
@@ -165,6 +172,7 @@ export default function AiProviderAdmin() {
           <label>{t('fields.outputCost')}<input inputMode="decimal" value={modelDraft.outputCostPerMillion} onChange={(event) => setModelDraft({ ...modelDraft, outputCostPerMillion: event.target.value })} /></label>
           <label>{t('fields.pricingUnit')}<select value={modelDraft.pricingUnit} onChange={(event) => setModelDraft({ ...modelDraft, pricingUnit: event.target.value })}>{PRICING_UNITS.map((unit) => <option key={unit} value={unit === 'none' ? '' : unit}>{t(`pricingUnits.${unit}`)}</option>)}</select></label>
           <label>{t('fields.audioCost')}<input inputMode="decimal" value={modelDraft.audioCostPerMinute} onChange={(event) => setModelDraft({ ...modelDraft, audioCostPerMinute: event.target.value })} /></label>
+          <label>{t('fields.characterPrice')}<input inputMode="decimal" value={characterPrice} onChange={(event) => setCharacterPrice(event.target.value)} /></label>
           <label>{t('fields.supportedLanguages')}<input value={modelDraft.supportedLanguages} onChange={(event) => setModelDraft({ ...modelDraft, supportedLanguages: event.target.value })} /><span>{t('fields.sttVerifiedOnly')}</span></label>
           <label>{t('fields.supportedFormats')}<input value={modelDraft.supportedAudioFormats} onChange={(event) => setModelDraft({ ...modelDraft, supportedAudioFormats: event.target.value })} /></label>
           <label>{t('fields.maxAudioBytes')}<input inputMode="numeric" value={modelDraft.maxAudioBytes} onChange={(event) => setModelDraft({ ...modelDraft, maxAudioBytes: event.target.value })} /></label>
@@ -178,6 +186,40 @@ export default function AiProviderAdmin() {
         <p className="ai-admin-meta">{t('fields.pricingUnknown')}</p>
         <div className="ai-admin-actions"><button type="submit" className="project-primary" disabled={busy}>{t('save')}</button><button type="button" className="project-secondary" onClick={() => setModelFor(null)}>{t('cancel')}</button></div>
       </form>}
+    </>}
+
+    {tab === 'voices' && <>
+      <div className="ai-admin-toolbar"><button type="button" className="project-primary" disabled={busy} onClick={() => { setVoiceEditing(null); setVoiceDraft({ modelRecordId: '', voiceId: '', displayName: '', language: '', modelId: '', languageCode: '', settings: '{}', enabled: false }) }}>{t('addVoice')}</button></div>
+      <p className="ai-admin-meta">{t('voiceHint')}</p>
+      {voiceDraft && <form className="ai-admin-form" onSubmit={(event) => {
+        event.preventDefault()
+        let settings: unknown
+        try { settings = JSON.parse(voiceDraft.settings) } catch { setError('VOICE_CONFIG_INVALID'); return }
+        const body = { ...voiceDraft, settings }
+        void act(async () => { if (voiceEditing) await aiAdminApi.updateVoice(voiceEditing, body); else await aiAdminApi.createVoice(body); setVoiceDraft(null) }, 'voiceSaved')
+      }}>
+        <h2>{voiceEditing ? t('editVoice') : t('addVoice')}</h2>
+        <div className="ai-admin-grid">
+          <label>{t('fields.models')}<select required value={voiceDraft.modelRecordId} onChange={(event) => { const model = models.find((entry) => entry.id === event.target.value); setVoiceDraft({ ...voiceDraft, modelRecordId: event.target.value, modelId: model?.modelId ?? '' }) }}><option value="">{t('routing.none')}</option>{models.filter((model) => model.capabilities.includes('text_to_speech') && providers.some((provider) => provider.id === model.providerId && ['vibi_tts', 'mock_tts'].includes(provider.protocol))).map((model) => <option key={model.id} value={model.id}>{providers.find((provider) => provider.id === model.providerId)?.name} · {model.displayName}</option>)}</select></label>
+          <label>{t('fields.voiceId')}<input required maxLength={200} value={voiceDraft.voiceId} onChange={(event) => setVoiceDraft({ ...voiceDraft, voiceId: event.target.value })} /></label>
+          <label>{t('fields.displayName')}<input required maxLength={200} value={voiceDraft.displayName} onChange={(event) => setVoiceDraft({ ...voiceDraft, displayName: event.target.value })} /></label>
+          <label>{t('fields.voiceLanguage')}<input required minLength={2} maxLength={40} value={voiceDraft.language} onChange={(event) => setVoiceDraft({ ...voiceDraft, language: event.target.value })} /></label>
+          <label>{t('fields.modelId')}<input required maxLength={200} value={voiceDraft.modelId} readOnly /></label>
+          <label>{t('fields.languageCode')}<input required minLength={2} maxLength={40} value={voiceDraft.languageCode} onChange={(event) => setVoiceDraft({ ...voiceDraft, languageCode: event.target.value })} /></label>
+          <label className="ai-admin-wide">{t('fields.voiceSettings')}<textarea required value={voiceDraft.settings} onChange={(event) => setVoiceDraft({ ...voiceDraft, settings: event.target.value })} /><span>{t('fields.voiceSettingsHint')}</span></label>
+          <label className="ai-admin-check"><input type="checkbox" checked={voiceDraft.enabled} onChange={(event) => setVoiceDraft({ ...voiceDraft, enabled: event.target.checked })} />{t('fields.enabled')}</label>
+        </div>
+        <div className="ai-admin-actions"><button type="submit" className="project-primary" disabled={busy}>{t('save')}</button><button type="button" className="project-secondary" onClick={() => setVoiceDraft(null)}>{t('cancel')}</button></div>
+      </form>}
+      <ul className="ai-admin-list">{!voices.length && <li className="ai-admin-empty">{t('noVoices')}</li>}{voices.map((voice) => <li className="ai-admin-card" key={voice.id}>
+        <strong>{voice.displayName}</strong><span className="ai-admin-meta">{providers.find((provider) => provider.id === voice.providerId)?.name} · {voice.language} · {voice.modelId} · {voice.languageCode}</span>
+        <span className={`ai-admin-state ${voice.enabled ? 'is-on' : 'is-off'}`}>{voice.enabled ? t('enabled') : t('disabled')}</span>
+        <div className="ai-admin-actions">
+          <button type="button" className="project-secondary" disabled={busy} onClick={() => { setVoiceEditing(voice.id); setVoiceDraft({ modelRecordId: voice.modelRecordId, voiceId: voice.voiceId, displayName: voice.displayName, language: voice.language, modelId: voice.modelId, languageCode: voice.languageCode, settings: JSON.stringify(voice.settings, null, 2), enabled: voice.enabled }) }}>{t('edit')}</button>
+          <button type="button" className="project-secondary" disabled={busy} onClick={() => void act(() => aiAdminApi.updateVoice(voice.id, { enabled: !voice.enabled }), 'voiceSaved')}>{voice.enabled ? t('disable') : t('enable')}</button>
+          <button type="button" className="project-secondary" disabled={busy} onClick={() => void act(() => aiAdminApi.removeVoice(voice.id), 'voiceRemoved')}>{t('remove')}</button>
+        </div>
+      </li>)}</ul>
     </>}
 
     {tab === 'routing' && <div className="ai-admin-routing">
@@ -197,7 +239,7 @@ export default function AiProviderAdmin() {
     </div>}
 
     {tab === 'usage' && <div className="ai-admin-usage">
-      {usage ? <><dl className="ai-admin-facts"><div><dt>{t('usage.requests')}</dt><dd>{usage.requests}</dd></div><div><dt>{t('usage.inputTokens')}</dt><dd>{usage.inputTokens}</dd></div><div><dt>{t('usage.outputTokens')}</dt><dd>{usage.outputTokens}</dd></div><div><dt>{t('usage.estimatedCost')}</dt><dd>{`$${usage.estimatedCostUsd}`}</dd></div></dl>
+      {usage ? <><dl className="ai-admin-facts"><div><dt>{t('usage.requests')}</dt><dd>{usage.requests}</dd></div><div><dt>{t('usage.inputTokens')}</dt><dd>{usage.inputTokens}</dd></div><div><dt>{t('usage.outputTokens')}</dt><dd>{usage.outputTokens}</dd></div><div><dt>{t('usage.characters')}</dt><dd>{usage.characters}</dd></div><div><dt>{t('usage.estimatedCost')}</dt><dd>{`$${usage.estimatedCostUsd}`}</dd></div></dl>
         <table className="ai-admin-table"><thead><tr><th scope="col">{t('routing.purpose')}</th><th scope="col">{t('usage.requests')}</th><th scope="col">{t('usage.estimatedCost')}</th></tr></thead><tbody>{usage.byPurpose.map((row) => <tr key={row.purpose}><th scope="row">{t(`purposes.${row.purpose}`)}</th><td>{row.requests}</td><td>{`$${row.estimatedCostUsd}`}</td></tr>)}</tbody></table>
         <p className="ai-admin-meta">{t('usage.disclaimer')}</p></> : <p role="status">{t('loading')}</p>}
     </div>}

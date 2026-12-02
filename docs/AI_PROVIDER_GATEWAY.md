@@ -1,16 +1,18 @@
 # AI provider gateway — Phase 4A
 
-Phase 4A adds a provider-neutral execution gateway and a Super Admin console for it. It executes **text generation and structured JSON extraction only**. Every other capability is an honest interface that validates and refuses; nothing returns fabricated AI output.
+Phase 4A added a provider-neutral execution gateway and a Super Admin console. Phase 4E separately implements versioned voice synthesis through a dedicated durable domain, not the generic text-generation route. Executable features are listed in each phase's sections below.
 
 No external provider is contacted by this phase's own evidence: all execution proof runs against an in-process deterministic mock provider (`tests/ai/mock-provider.ts`) that speaks the real OpenAI-compatible wire protocol, so the production adapter, SSRF policy and gateway execute unchanged.
 
 ## Scope boundary
 
-| Implemented in 4A | Interface only (refuses) |
+| Implemented in 4A | Interface only in 4A |
 |---|---|
-| `openai_chat`, `openai_responses`, `mock` protocols | `gemini`, `elevenlabs` protocols |
-| `text_generation`, `structured_json` capabilities | `vision`, `speech_to_text`, `text_to_speech`, `translation`, `embeddings` |
+| `openai_chat`, `openai_responses`, `mock` text protocols | `gemini`, `elevenlabs` text protocols |
+| `text_generation`, `structured_json` | `vision`, `speech_to_text`, `text_to_speech`, `translation`, `embeddings` |
 | Provider/model/route CRUD, credential storage, connection test, usage and cost summary | Transcription, visual analysis, recap, translation, voice, dubbing, clip selection |
+~
+Phase 4E subsequently added dedicated `vibi_tts` and deterministic `mock_tts` protocols for `text_to_speech`, administered with model-bound voice records and configured character pricing. Execution is only through the durable voice API; generic `/api/v1/ai/generate` continues to reject speech-to-text, translation, recap and text-to-speech.
 
 `IMPLEMENTED_CAPABILITIES` and `IMPLEMENTED_PROTOCOLS` in `shared/ai.ts` are the single source of truth; the catalogue endpoint reports them so the console can label an unimplemented capability as "interface only" instead of implying support.
 
