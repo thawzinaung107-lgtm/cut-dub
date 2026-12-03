@@ -47,7 +47,7 @@ const estimateSchema: z.ZodType<TranscriptionEstimate> = z.object({
   estimatedCostUsd: z.string().nullable(), costBasis: z.enum(['configured_pricing', 'no_pricing']), sourceDurationUs: z.number(),
 })
 export const transcriptionApi = {
-  estimate: (projectId: string, pipelineRunId: string, signal: AbortSignal) => request(`/api/v1/projects/${encodeURIComponent(projectId)}/transcriptions/estimate?pipelineRunId=${encodeURIComponent(pipelineRunId)}`, estimateSchema, signal),
+  estimate: (projectId: string, pipelineRunId: string, signal: AbortSignal, language: string | null = null) => request(`/api/v1/projects/${encodeURIComponent(projectId)}/transcriptions/estimate?pipelineRunId=${encodeURIComponent(pipelineRunId)}${language ? `&language=${encodeURIComponent(language)}` : ''}`, estimateSchema, signal),
   start: async (projectId: string, pipelineRunId: string, language: string | null, signal: AbortSignal, expectedProviderId: string | null = null) => { const result = await request(`/api/v1/projects/${encodeURIComponent(projectId)}/transcriptions`, createEnvelope, signal, 'POST', { pipelineRunId, language, consent: true, expectedProviderId }); const { replayed, ...run } = result; return { run, replayed } },
   list: (projectId: string, signal: AbortSignal, page = 1, state: 'active' | 'terminal' | 'all' = 'all') => request(`/api/v1/projects/${encodeURIComponent(projectId)}/transcriptions?page=${page}&pageSize=50&state=${state}`, z.object({ runs: z.array(runSchema), total: z.number().int(), page: z.number().int(), pageSize: z.number().int() }), signal),
   get: (id: string, signal: AbortSignal) => request(runPath(id), runEnvelope, signal),

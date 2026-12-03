@@ -25,6 +25,9 @@ const configSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   MAIL_DIR: z.string().default('var/mail'),
+  // Number of proxy hops in front of the API; enables X-Forwarded-For parsing so rate limits
+  // key on real client IPs instead of the proxy's address (which would throttle everyone together).
+  TRUST_PROXY: booleanFromEnv,
 })
 
 const parsed = configSchema.safeParse(process.env)

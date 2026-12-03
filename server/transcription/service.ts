@@ -165,6 +165,18 @@ export function runDto(row: RunRow, rows: ChunkRow[]): TranscriptionRunView {
   }
 }
 async function runDetail(client: PoolClient, row: RunRow) { return runDto(row, await runChunks(client, row.id)) }
+/** One query for a whole page of runs; list views must not issue a chunk SELECT per run. */
+async function runDetails(client: PoolClient, rows: RunRow[]): Promise<TranscriptionRunView[]> {
+  if (!rows.length) return []
+  const { rows: chunks } = await client.query<ChunkRow & { run_id: string }>('SELECT * FROM transcription_chunks WHERE run_id = ANY($1) ORDER BY ordinal,id', [rows.map((row) => row.id)])
+  const byRun = new Map<string, ChunkRow[]>()
+  for (const chunk of chunks) {
+    const group = byRun.get(chunk.run_id)
+    if (group) group.push(chunk)
+    else byRun.set(chunk.run_id, [chunk])
+  }
+  return rows.map((row) => runDto(row, byRun.get(row.id) ?? []))
+}
 
 interface ValidatedSource {
   manifest: Record<string, unknown>; assetId: string; audioArtifactId: string; streamIndex: number
@@ -300,8 +312,7 @@ export async function listTranscriptions(ownerId: string, projectId: string, pag
     const clause = state === 'active' ? " AND r.state IN ('queued','preparing_audio','transcribing','merging','validating','cancelling')" : state === 'terminal' ? " AND r.state IN ('completed','completed_with_warnings','failed','cancelled','outcome_unknown')" : ''
     const { rows } = await client.query<RunRow>(`SELECT r.* FROM transcription_runs r JOIN projects p ON p.id=r.project_id AND p.owner_id=r.owner_id AND p.deleted_at IS NULL AND p.archived_at IS NULL JOIN media_assets a ON a.id=r.source_asset_id AND a.owner_id=r.owner_id AND a.deleted_at IS NULL WHERE r.owner_id=$1 AND r.project_id=$2${clause} ORDER BY r.created_at DESC,r.id DESC LIMIT $3 OFFSET $4`, [ownerId, projectId, pageSize, (page - 1) * pageSize])
     const { rows: [total] } = await client.query<{ count: string }>(`SELECT count(*)::text AS count FROM transcription_runs r WHERE r.owner_id=$1 AND r.project_id=$2${clause}`, [ownerId, projectId])
-    const runs: TranscriptionRunView[] = []
-    for (const row of rows) runs.push(await runDetail(client, row))
+    const runs = await runDetails(client, rows)
     return { runs, total: us(total.count), page, pageSize }
   })
 }
@@ -442,8 +453,11 @@ export async function editSegment(ownerId: string, id: string, segmentId: string
     if (startUs < us(run.source_start_us) || endUs <= startUs || endUs > us(run.source_start_us) + us(run.source_duration_us)) throw new TranscriptionError(400, 'INVALID_TRANSCRIPT_REQUEST')
     const source = await versionOf(client, run, { versionId: old.version_id })
     const version = await appendVersion(client, id, 'manual', ownerId, source)
+    // Word timings belong to the original text; an edited segment's stale words would misalign
+    // word-level highlighting, so the edited row is recorded as unmeasured (empty array).
+    const copiedColumns = copyColumns.split(',').map((column) => column === 'words' ? '\'[]\'::jsonb' : column === 'text' ? '$4' : column === 'start_us' ? '$2' : column === 'end_us' ? '$3' : column === 'speaker_label' ? '$6' : column === 'provenance' ? "'manual'" : column === 'revision' ? 'revision+1' : column).join(',')
     const { rows: [created] } = await client.query<SegmentRow>(
-      `INSERT INTO transcript_segments(version_id,${copyColumns}) SELECT $1,${copyColumns.split(',').map((column) => column === 'text' ? '$4' : column === 'start_us' ? '$2' : column === 'end_us' ? '$3' : column === 'speaker_label' ? '$6' : column === 'provenance' ? "'manual'" : column === 'revision' ? 'revision+1' : column).join(',')} FROM transcript_segments WHERE id=$5 RETURNING *`,
+      `INSERT INTO transcript_segments(version_id,${copyColumns}) SELECT $1,${copiedColumns} FROM transcript_segments WHERE id=$5 RETURNING *`,
       [version.id, startUs, endUs, text, segmentId, speaker])
     // Every other row is copied unchanged, so an edit changes exactly one segment's fields.
     await client.query(`INSERT INTO transcript_segments(version_id,${copyColumns}) SELECT $1,${copyColumns} FROM transcript_segments WHERE version_id=$2 AND id<>$3`, [version.id, old.version_id, segmentId])
@@ -485,10 +499,12 @@ export async function exportTranscription(ownerId: string, id: string, format: z
 }
 
 /** Estimate only: no reservation, provider request, or audio read occurs. */
-export async function estimateTranscription(ownerId: string, projectId: string, pipelineRunId: string) {
+export async function estimateTranscription(ownerId: string, projectId: string, pipelineRunId: string, language: string | null) {
   return tx(async (client) => {
     const validated = await validateSource(client, ownerId, projectId, pipelineRunId)
-    const limits = await providerLimits(client, null)
+    // Validate the language the caller will actually start with, so an estimate can never show a
+    // provider and price for a request create would refuse (e.g. an unsupported language).
+    const limits = await providerLimits(client, language)
     const audioSeconds = validated.sourceDurationUs / 1_000_000
     const micros = transcriptionCostMicros({ audio_cost_per_minute: limits.audioCostPerMinute, pricing_currency: limits.pricingCurrency }, audioSeconds)
     return {

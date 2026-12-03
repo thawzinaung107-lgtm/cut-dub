@@ -102,7 +102,9 @@ function AuthenticatedShell({ user, path, setPath, locale, changeLocale, onAuthe
   async function createProject(type: ProjectType) {
     if (createLock.current || guard.current && !guard.current()) return
     createLock.current = true; setCreating(true); setCreateFailed(false)
-    const operation = pendingCreate.current ?? { type, key: crypto.randomUUID(), title: t('untitled') }
+    // A pending operation is only reused for the same type, so a failed create can never leak its
+    // stale type into a different nav item; the retry button re-requests the stored type explicitly.
+    const operation = pendingCreate.current?.type === type ? pendingCreate.current : { type, key: crypto.randomUUID(), title: t('untitled') }
     pendingCreate.current = operation
     try {
       const { projectsApi } = await import('./lib/projects')

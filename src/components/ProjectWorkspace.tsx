@@ -25,7 +25,14 @@ export default function ProjectWorkspace({ userId, projectId, onExit, onGuard, o
     return () => { dialog.close(); previous?.focus() }
   }, [history])
   useEffect(() => { onGuard(() => !guardRef.current() || window.confirm(t('leave'))); return () => onGuard(null) }, [onGuard, t])
-  useEffect(() => { void projectsApi.opened(projectId).catch(() => undefined) }, [projectId])
+  // Re-opening the same project within a few minutes shouldn't spam the server with
+  // lock-and-log writes; only a genuinely fresh visit records the "opened" activity.
+  const openedAt = useRef(0)
+  useEffect(() => {
+    if (Date.now() - openedAt.current < 5 * 60 * 1000) return
+    openedAt.current = Date.now()
+    void projectsApi.opened(projectId).catch(() => undefined)
+  }, [projectId])
   if (draft.error) return <div className="p-6"><p role="alert">{t('failed')}</p><button className="project-secondary" onClick={() => void draft.load()}>{t('retry')}</button><button className="project-secondary" onClick={onExit}>{t('projects')}</button></div>
   if (!draft.detail) return <p className="p-6" role="status">{t('loading')}</p>
   const detail = draft.detail

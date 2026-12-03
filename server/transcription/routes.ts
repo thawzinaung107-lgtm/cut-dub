@@ -1,6 +1,7 @@
 import type { FastifyError, FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { requireAuth, requireCsrf } from '../auth/routes.js'
+import { languageCodeSchema } from '../../shared/transcription.js'
 import {
   cancelTranscription, createTranscription, editSegment, estimateTranscription, exportTranscription, getTranscription, getTranscriptionProgress,
   listSegments, listTranscriptions, listVersions, retryTranscription, retryTranscriptionChunk, restoreVersion, resumeTranscription,
@@ -48,8 +49,8 @@ export async function registerTranscriptionRoutes(app: FastifyInstance): Promise
   })
   app.get(`${projectPath}/estimate`, read, async (request) => {
     const { projectId } = parse(projectParams, request.params)
-    const query = parse(z.object({ pipelineRunId: uuid }).strict(), request.query)
-    return estimateTranscription(request.user!.id, projectId, query.pipelineRunId)
+    const query = parse(z.object({ pipelineRunId: uuid, language: languageCodeSchema.nullish() }).strict(), request.query)
+    return estimateTranscription(request.user!.id, projectId, query.pipelineRunId, query.language ?? null)
   })
   app.get(projectPath, read, async (request) => {
     const { projectId } = parse(projectParams, request.params)

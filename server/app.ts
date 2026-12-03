@@ -18,7 +18,7 @@ import { registerTranslationRoutes } from './translation/routes.js'
 import { registerRecapRoutes } from './recap/routes.js'
 import { registerVoiceRoutes } from './voice/routes.js'
 export async function buildServer(): Promise<FastifyInstance> {
-  const app = Fastify({ logger: config.NODE_ENV !== 'test', trustProxy: false, bodyLimit: 64 * 1024 })
+  const app = Fastify({ logger: config.NODE_ENV !== 'test', trustProxy: config.TRUST_PROXY, bodyLimit: 64 * 1024 })
   await app.register(helmet, { contentSecurityPolicy: false })
   await app.register(cors, { origin: config.FRONTEND_ORIGIN, credentials: true })
   await app.register(cookie)
