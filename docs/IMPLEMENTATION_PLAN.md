@@ -2,7 +2,7 @@
 
 ## Phase gates
 
-Current approved development scope is Phase 4E — Voice synthesis and dubbing, following the delivered Phase 4A gateway, Phase 4B transcription, Phase 4C translation and Phase 4D recap engines. Approval covers configured voices, durable synthesis/accounting, measured audio normalization/placement/assembly, immutable regeneration, cached previews, bilingual UI, tests and documentation. Stop before Remotion, video composition/rendering, billing, payments or production deployment. Each phase requires executed evidence, not implementation-only claims.
+Current approved development scope extends through Phase 5F — composition, preview, durable rendering, private MP4 export and local end-to-end verification — following Phase 4E voice synthesis and dubbing. The user explicitly authorized completion through 5F. Billing, payments and production deployment remain outside this authorization. Each phase requires executed evidence; see `PHASE_5F_REPORT.md` for results and production limitations.
 
 ## Priority model
 
@@ -117,7 +117,22 @@ Acceptance criteria:
 - A user can edit generated content before it reaches the render pipeline.
 - Voiceover and captions remain synchronized within the approved timing tolerance.
 
-## Phase 5 - Video composition, rendering, export, and billing (P1)
+## Phase 5A–5F — Video composition, rendering and export (P1)
+
+**Implemented and locally verified on 2026-12-10.** Changes remain uncommitted in the existing workspace; pre-existing UI work is preserved.
+
+| Phase | Delivered | Executed acceptance |
+|---|---|---|
+| 5A | Versioned strict composition schema, owner-scoped immutable revisions and source snapshots | Reject unsupported presets, invalid caption timing, gaps/overlaps, foreign sources, stale revisions and source overflow |
+| 5B | Manual source clip assembly, trim/reorder/remove, fit, pinned voice version and captions | Exact source-frame comparison for reordered/trimmed 1080p clips; voice source integration |
+| 5C | Shared Remotion component in Player and worker; packaged Myanmar/Latin Padauk fonts | Browser seek/playable media, saved-revision reload, font-load gate, caption frame inspection |
+| 5D | PostgreSQL outbox, Redis delivery, leases, fenced publication, heartbeat, cancel/retry/recovery and cleanup | Real queued portrait render; interrupted-lease fencing, active cancellation, three-attempt limit, quota/orphan checks |
+| 5E | EN/MY export controls/history and private signed MP4 downloads | Browser save → preview → export → download, five viewport sizes, language switch preserves unsaved clips |
+| 5F | Integration, browser, real MP4 and build verification; operations runbook | 296 tests across 18 files in combined regression run; final expanded render suite 18/18; build/types/localization passed |
+
+See `RENDER_WORKER.md` and `PHASE_5F_REPORT.md`. Preview shows the saved composition revision. Original source audio and measured narration have independent volume controls. Four 30 FPS H.264/AAC presets are supported: 1280×720, 1920×1080, 720×1280 and 1080×1920. Automatic editorial decisions, transitions, graphic layers, real-money billing and payment integrations remain future work.
+
+### Historical broader Phase 5 blueprint (not additional authorization)
 
 Scope:
 
@@ -240,7 +255,7 @@ Verification evidence is recorded in `PHASE_4E_REPORT.md`; module/API/configurat
 
 Stop boundary: no Remotion, video composition/rendering, billing, payments or production deployment. No service restart, commit, push or branch change. Preserve migration 0012, pinned scripts/voices, raw/normalized/combined artifacts, immutable versions, attempts and accounting on application rollback. Changes remain uncommitted for review.
 
-The Phase 4E stop boundary supersedes the historical Phase 4D boundary for this branch; retain both records for rollback review.
+Historical authorization: the Phase 4E stop boundary superseded Phase 4D at delivery. The later explicit Phase 5A–5F authorization at the top of this plan now supersedes the restriction on Remotion and rendering; retain both earlier records for rollback review.
 
-Phase 4D scope is superseded by this Phase 4E gate and report; keep the historical Phase 4D stop boundary as recorded evidence.
+Keep the historical Phase 4D and Phase 4E stop boundaries as recorded evidence. Current work and remaining production limits are described in `PHASE_5F_REPORT.md`.
 

@@ -33,3 +33,5 @@ var/phase4e-evidence/
 var/phase4e-build/
 var/phase4e-mail/
 var/voice-work/
+var/render-work/
+var/phase5-evidence/

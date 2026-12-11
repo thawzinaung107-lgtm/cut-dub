@@ -1,5 +1,5 @@
 {
-  "welcome": "Welcome to David Studio",
+  "welcome": "Welcome to Cap & Dub",
   "language": "Tour language",
   "progress": "Step {{current}} of {{total}}",
   "back": "Back",
@@ -9,25 +9,25 @@
   "saving": "Saving…",
   "retry": "Retry",
   "loadError": "We couldn’t load your tour preferences. Try again when you’re connected.",
-  "saveError": "Your tour completion hasn’t been saved. Please retry; this tour will stay open until it is saved.",
+  "saveError": "Could not save tour completion. Retry to close the tour.",
   "languageError": "We couldn’t change the language. Please try the language button again.",
-  "targetUnavailable": "This area isn’t visible on this screen. You can keep exploring the tour without leaving your current work.",
+  "targetUnavailable": "This area is hidden on this screen. Continue to the next step.",
   "steps": {
     "create": {
       "title": "Start a new project",
-      "description": "Choose Create project to organize your next movie recap, dubbing project, or video edit. This tour won’t create anything or change your work."
+      "description": "Choose a project type to get started. The tour leaves your work unchanged."
     },
     "projects": {
-      "title": "Your projects, in one place",
-      "description": "Find your saved projects here. Open a project to continue your draft, or use its menu to organize it. Your projects are private to your account."
+      "title": "Find your projects",
+      "description": "Open a saved project to continue. Use its menu to rename, archive, or delete it."
     },
     "editor": {
-      "title": "Make the workspace yours",
-      "description": "The editor holds your project’s timeline, captions, audio settings, and preview. Draft changes are saved automatically; switching languages keeps your work in place."
+      "title": "Project workspace",
+      "description": "Preview media and adjust caption and audio settings. Draft changes save automatically."
     },
     "export": {
-      "title": "Know what’s available",
-      "description": "The export area is where future output options will live. Upload private originals and preview supported media inside a project; AI generation and rendering are not available yet. Nothing is uploaded or rendered during this tour."
+      "title": "Video export",
+      "description": "Video export is not available yet. You can upload files, preview media, and save drafts."
     }
   }
 }

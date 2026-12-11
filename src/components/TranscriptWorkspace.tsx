@@ -299,17 +299,17 @@ export default function TranscriptWorkspace({ projectId, onExit }: Props) {
       {run && <span className="ml-auto">{t('progressLabel')} {run.progress}%</span>}
     </header>
     <div className="min-h-0 flex-1 overflow-auto p-5 sm:px-[35px] sm:py-6">
-      <p className="mb-4 max-w-[720px] text-sm text-[#666a70]">{t('intro')}</p>
-      {errorLabel && <p role="alert" className="mb-4 bg-red-50 p-3 text-xs text-red-800">{errorLabel}</p>}
-      {notice && <p role="status" className="mb-4 bg-[#e9f9ff] p-3 text-xs">{t(notice)}</p>}
+      <p className="workspace-muted mb-4 max-w-[720px] text-sm">{t('intro')}</p>
+      {errorLabel && <p role="alert" className="workspace-error mb-4 p-3 text-xs">{errorLabel}</p>}
+      {notice && <p role="status" className="workspace-notice mb-4 p-3 text-xs">{t(notice)}</p>}
       {loading && <p role="status">{t('loading')}</p>}
-      {!loading && run?.failure && <section role="alert" className="mb-4 bg-red-50 p-3 text-xs">
+      {!loading && run?.failure && <section role="alert" className="workspace-error mb-4 p-3 text-xs">
         <p>{t(`errors.${run.failure.code}`, { defaultValue: t('errors.REQUEST_FAILED') })}</p>
         {run.failure.retryable && <button className="project-secondary mt-2" disabled={busy} onClick={() => void act('retry')}>{t('retry')}</button>}
       </section>}
       {!loading && run && <div className="mb-4 flex flex-wrap items-center gap-3 text-xs">
         <span>{t('chunkProgress', { current: run.completedChunks, total: run.chunkCount })}</span>
-        {run.failedChunks > 0 && <span className="text-red-800">{t('failedChunks', { count: run.failedChunks })}</span>}
+        {run.failedChunks > 0 && <span className="workspace-error">{t('failedChunks', { count: run.failedChunks })}</span>}
         {run.state === 'cancelling' && <span>{t('cancelling')}</span>}
         {run.state === 'outcome_unknown' && <span>{t('outcomeUnknown')}</span>}
         <button className="project-secondary" onClick={() => setHistoryOpen(true)}>{t('versions')}</button>
@@ -318,14 +318,14 @@ export default function TranscriptWorkspace({ projectId, onExit }: Props) {
         {original && activeVersionId !== original.id && <button className="project-secondary" disabled={busy} onClick={() => void restore(original.id)}>{t('restoreOriginal')}</button>}
         {run.state === 'cancelled' && <button className="project-secondary" disabled={busy} onClick={() => void act('resume')}>{t('resume')}</button>}
       </div>}
-      {!loading && run === null && <section className="mb-4 max-w-[720px] rounded-xl border border-[#e9e9e9] p-4 text-sm">
+      {!loading && run === null && <section className="workspace-card mb-4 max-w-[720px] p-4 text-sm">
         <p>{t('startHint')}</p>
         {estimate === null
           ? <button className="project-primary mt-3" disabled={busy} onClick={() => void loadEstimate()}>{busy ? t('starting') : t('estimate')}</button>
           : <div className="mt-3 flex flex-col gap-2">
             <p role="status" data-testid="transcription-estimate">{t('providerNotice', { provider: estimate.providerName, model: estimate.modelId })}</p>
             <p>{estimate.pricingConfigured ? t('estimatedCost', { cost: estimate.estimatedCostUsd, currency: estimate.pricingCurrency }) : t('pricingUnknown')}</p>
-            <p className="text-xs text-[#666a70]">{t('audioNotice', { seconds: Math.round(estimate.audioSeconds) })}</p>
+            <p className="workspace-muted text-xs">{t('audioNotice', { seconds: Math.round(estimate.audioSeconds) })}</p>
             <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />{t('consentLabel', { provider: estimate.providerName })}</label>
             <div className="flex flex-wrap gap-2">
               <button className="project-primary" disabled={busy || !consent} onClick={() => void startRun()}>{busy ? t('starting') : t('start')}</button>

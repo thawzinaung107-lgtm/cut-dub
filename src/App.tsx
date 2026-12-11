@@ -1,4 +1,5 @@
 import './lib/tourLocale'
+import './components/AppTheme.css'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Sidebar, BottomNavigation } from './components/Sidebar'
@@ -89,6 +90,7 @@ function AuthenticatedShell({ user, path, setPath, locale, changeLocale, onAuthe
   const transcriptProjectId = /^\/projects\/([0-9a-f-]{36})\/transcript$/.exec(path)?.[1]
   const processingView = path === '/processing'
   const aiAdminView = path === '/admin/ai' && user.roles.includes('super_admin')
+  const activeNav = projectId || transcriptProjectId ? 'create' : processingView ? 'processing' : aiAdminView ? 'ai' : 'overview'
   function navigate(next: string, guarded = true) { if (guarded && guard.current && !guard.current()) return; window.history.pushState({}, '', next); setPath(next) }
   useEffect(() => { const pop = () => { if (guard.current && !guard.current()) { window.history.pushState({}, '', path); return } setPath(window.location.pathname) }; window.addEventListener('popstate', pop); return () => window.removeEventListener('popstate', pop) }, [path, setPath])
   useEffect(() => {
@@ -128,11 +130,11 @@ function AuthenticatedShell({ user, path, setPath, locale, changeLocale, onAuthe
   }
   const fallback = <Skeleton label={t('loading')} />
   if (path === '/account') return <Suspense fallback={fallback}><AuthScreens page="profile" locale={locale} onLocaleChange={changeLocale} user={user} onPageChange={() => navigate('/')} onAuthenticated={(next) => { onAuthenticated(next); navigate('/', false) }} onSignOut={() => void signOut()} onReplayTour={tour.replay} onHome={() => navigate('/')} /></Suspense>
-  return <div className="capdub-shell"><a className="skip-link" href="#main-content">{t('skipContent')}</a><Sidebar isSuperAdmin={user.roles.includes('super_admin')} active={projectId || transcriptProjectId ? 'create' : processingView ? 'processing' : aiAdminView ? 'ai' : 'overview'} onNavigate={handleNav} onReplayTour={tour.replay} /><main id="main-content" className="app-main" tabIndex={-1}>
+  return <div className="capdub-shell"><a className="skip-link" href="#main-content">{t('skipContent')}</a><Sidebar isSuperAdmin={user.roles.includes('super_admin')} active={activeNav} onNavigate={handleNav} onReplayTour={tour.replay} /><main id="main-content" className="app-main" tabIndex={-1}>
     <header className="app-topbar"><span className="topbar-title">{t('welcome')}</span><LanguageSwitch locale={locale} onChange={changeLocale} /><Button variant="quiet" onClick={tour.replay}>{t('help')}</Button><Button variant="quiet" onClick={() => navigate('/account')}>{t('account')}</Button><Button variant="quiet" onClick={() => void signOut()}>{t('signOut')}</Button></header>
     {preferenceFailed && <div role="alert" className="ui-notice ui-notice-error">{t('preferencesFailed')}<Button variant="secondary" onClick={() => changeLocale(locale)}>{t('retry')}</Button></div>}
     {creating && <p role="status" className="ui-notice">{t('pendingCreate')}</p>}
     {createFailed && <div role="alert" className="ui-notice ui-notice-error">{t('createFailed')}<Button variant="secondary" onClick={() => void createProject(pendingCreate.current?.type ?? 'movie_recap')}>{t('retryCreate')}</Button></div>}
     {transcriptProjectId ? <TranscriptWorkspace key={`${user.id}:${transcriptProjectId}`} projectId={transcriptProjectId} onExit={() => navigate(`/projects/${transcriptProjectId}`, false)} /> : projectId ? <ProjectWorkspace key={`${user.id}:${projectId}`} userId={user.id} projectId={projectId} onExit={() => navigate('/', false)} onGuard={setGuard} onOpenTranscript={() => navigate(`/projects/${projectId}/transcript`)} /> : aiAdminView ? <AiProviderAdmin key={user.id} /> : processingView ? <ProcessingWorkspace key={user.id} onOpenProject={(id) => navigate(`/projects/${id}`)} /> : <Dashboard key={user.id} onCreate={(type) => void createProject(type)} onOpenProject={(id) => navigate(`/projects/${id}`)} locale={locale} />}
-  </main><BottomNavigation isSuperAdmin={user.roles.includes('super_admin')} onNavigate={handleNav} onReplayTour={tour.replay} />{toast && <Toast>{t(toast)}</Toast>}</div>
+  </main><BottomNavigation active={activeNav} isSuperAdmin={user.roles.includes('super_admin')} onNavigate={handleNav} onReplayTour={tour.replay} />{toast && <Toast>{t(toast)}</Toast>}</div>
 }

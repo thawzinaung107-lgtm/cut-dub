@@ -92,6 +92,8 @@
       "when": 1795853600000,
       "tag": "0012_phase4e_voice",
       "breakpoints": true
-    }
+    },
+    { "idx": 13, "version": "7", "when": 1795853700000, "tag": "0013_phase5_render", "breakpoints": true },
+    { "idx": 14, "version": "7", "when": 1795853800000, "tag": "0014_phase5_render_integrity", "breakpoints": true }
   ]
 }

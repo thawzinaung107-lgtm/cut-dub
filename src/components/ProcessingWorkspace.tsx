@@ -1,3 +1,4 @@
+import '../lib/workspaceLocale'
 import { useTranslation } from 'react-i18next'
 import { ProcessingCenter } from './media'
 import './Workspace.css'

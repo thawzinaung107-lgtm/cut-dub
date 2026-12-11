@@ -1,11 +1,14 @@
 {
+  "layout": "Project layout",
+  "gridView": "Grid view",
+  "listView": "List view",
   "workspace": "Workspace",
   "overview": "Overview",
-  "greeting": "Your creative workspace",
-  "subtitle": "A little inspiration. A place for every story.",
+  "greeting": "Workspace",
+  "subtitle": "Open a project or start a new one.",
   "eyebrow": "CAPDUB STUDIO",
-  "heroTitle": "Your story. Beautifully told.",
-  "heroDescription": "Make room for your next idea. Start a project, shape your story, and pick up right where you left off.",
+  "heroTitle": "Create a project",
+  "heroDescription": "Choose a tool to get started.",
   "create": "New project",
   "openEditor": "Open video editor",
   "startCreating": "Start creating",
@@ -35,12 +38,12 @@
   "invalidResponse": "We could not read the server response. Please try again.",
   "forbidden": "You do not have permission to change this project.",
   "notFound": "This project is no longer available. Refresh the list.",
-  "emptyTitle": "Your next story starts here",
-  "emptyDescription": "Create your first project and keep all your ideas together.",
+  "emptyTitle": "No projects yet",
+  "emptyDescription": "Create a project to add files and write a script.",
   "noMatchesTitle": "No matching projects",
   "noMatchesDescription": "Try a different search or clear your filters.",
-  "archiveEmptyTitle": "Your archive is clear",
-  "archiveEmptyDescription": "Archived projects will appear here whenever you need them again.",
+  "archiveEmptyTitle": "No archived projects",
+  "archiveEmptyDescription": "Projects you archive will appear here.",
   "trashEmptyTitle": "Nothing in the trash",
   "trashEmptyDescription": "Projects moved to the trash can be restored here.",
   "resetFilters": "Clear filters",
@@ -88,11 +91,11 @@
     "thumbnail": "Thumbnail Studio"
   },
   "typeDescriptions": {
-    "movie_recap": "Turn footage into a compelling story.",
-    "subtitles": "Give every word a place on screen.",
-    "voice_dubbing": "Create a new voice for your story.",
-    "video_editor": "Bring your next edit together.",
-    "thumbnail": "Make a memorable first impression."
+    "movie_recap": "Prepare footage and narration.",
+    "subtitles": "Set caption language and style.",
+    "voice_dubbing": "Prepare scripts and voice settings.",
+    "video_editor": "Open the video workspace.",
+    "thumbnail": "Prepare a video cover."
   },
   "views": {
     "recent": "Recent",
@@ -106,6 +109,6 @@
     "ready": "Ready"
   },
   "exportTitle": "Export is not available yet",
-  "exportBody": "Upload and preview private originals in each project. AI processing and rendering are not available yet.",
-  "preparation": "Studio preparation"
+  "exportBody": "You can upload files, preview media, and save drafts.",
+  "preparation": "Tools"
 }

@@ -1,0 +1,112 @@
+@import '@fontsource/montserrat/latin-400.css';
+@import '@fontsource/montserrat/latin-600.css';
+
+.pd-dashboard { display: flex; flex-direction: column; gap: 28px; padding: 16px 32px 24px; font-size: 14px; }
+.pd-dashboard * { letter-spacing: 0; }
+.pd-dashboard .pd-breadcrumb { display: none; }
+.pd-dashboard .pd-heading h1 { font-size: 26px; letter-spacing: 0; }
+.pd-dashboard .pd-heading p { font-size: 13px; margin-top: 8px; }
+.pd-create-bar { display: flex; align-items: center; padding: 0 0 24px; border-bottom: 1px solid var(--border); }
+.pd-create-bar .pd-hero-copy { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.pd-create-bar .pd-eyebrow, .pd-create-bar .pd-hero-description, .pd-create-bar .pd-export-note { display: none; }
+.pd-create-bar h2 { font-size: 18px; margin: 0; font-weight: 600; }
+.pd-create-bar .pd-hero-buttons { margin: 0 0 0 auto; }
+.pd-dashboard .pd-button { font-size: 12px; border-radius: 28px; padding: 12px 18px; }
+.pd-dashboard .pd-primary { background: #93d5e1; color: #142d38; box-shadow: none; }
+.pd-dashboard .pd-primary:hover:not(:disabled) { background: #c5edf3; }
+.pd-dashboard .pd-secondary { background: #ffffff0d; color: white; border-color: var(--border); }
+.pd-dashboard .pd-secondary:hover:not(:disabled) { background: #ffffff20; }
+.pd-dashboard .pd-section-heading h2 { font-size: 20px; letter-spacing: 0; }
+.pd-dashboard .pd-tool { background: transparent; border-radius: 8px; padding: 16px; }
+.pd-dashboard .pd-tool:hover { background: #ffffff0a; border-color: #93d5e1; box-shadow: none; }
+.pd-dashboard .pd-tool-title { font-size: 13px; }
+.pd-dashboard .pd-tool-description { font-size: 11px; color: var(--text-secondary); }
+.pd-dashboard .pd-tool-number { display: none; }
+.pd-dashboard .pd-tool-icon { width: 40px; height: 40px; background: var(--pd-tint); color: var(--pd-accent); border-radius: 50%; }
+.pd-dashboard .pd-theme-movie_recap { --pd-tint: #93d5e11a; --pd-accent: #93d5e1; }
+.pd-dashboard .pd-theme-subtitles { --pd-tint: #dfbaef18; --pd-accent: #dfbaef; }
+.pd-dashboard .pd-theme-voice_dubbing { --pd-tint: #a5dfbd18; --pd-accent: #a5dfbd; }
+.pd-dashboard .pd-theme-thumbnail { --pd-tint: #f0c18f18; --pd-accent: #f0c18f; }
+.pd-dashboard .pd-library { flex: 1; overflow: visible; min-height: 380px; }
+.pd-dashboard .pd-library-heading h2 { font-size: 28px; }
+.pd-dashboard .pd-library-toolbar { flex-wrap: wrap; justify-content: flex-start; gap: 16px; padding: 8px 0 12px; }
+.pd-layout-switch { display: flex; flex-shrink: 0; padding: 4px; border-radius: 30px; background: #ffffff12; }
+.pd-layout-switch button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: white; }
+.pd-layout-switch button[aria-pressed=true] { background: white; color: #142d38; }
+.pd-dashboard .pd-views { gap: 20px; }
+.pd-dashboard .pd-views button { color: #b6bac4; font-size: 12px; }
+.pd-dashboard .pd-views .pd-view-active { color: white; }
+.pd-dashboard .pd-view-active::after { background: #93d5e1; box-shadow: 0 0 9px #93d5e166; }
+.pd-dashboard .pd-search { margin: 0 0 0 auto; height: 44px; background: #ffffff0d; border-radius: 28px; }
+.pd-dashboard .pd-search input { color: white; font-size: 12px; }
+.pd-dashboard .pd-filters { flex-wrap: wrap; padding: 16px 0; gap: 10px; }
+.pd-dashboard .pd-filters select { background: #1c1e27; color: #d7dbe2; border-radius: 24px; padding: 0 28px 0 14px; font-size: 12px; }
+.pd-dashboard .pd-icon-button { background: #ffffff0d; color: white; border-radius: 50%; width: 44px; }
+.pd-dashboard .pd-icon-button:hover:not(:disabled) { background: #ffffff24; }
+.pd-dashboard .pd-project-scroll { overflow: visible; flex: none; padding: 0 0 16px; }
+.pd-dashboard .pd-project-grid { gap: 22px; }
+.pd-dashboard .pd-project-card { background: #ffffff12; border: 1px solid #ffffff1a; border-radius: 32px; padding: 7px; overflow: visible; }
+.pd-dashboard .pd-project-card:hover { border-color: #93d5e180; box-shadow: none; }
+.pd-dashboard .pd-project-open { border-radius: 25px; overflow: hidden; background: #ffffff06; }
+.pd-dashboard .pd-project-cover { height: auto; aspect-ratio: 16 / 9; border-radius: 24px 24px 0 0; margin: 0; background: var(--pd-tint); }
+.pd-dashboard .pd-cover-lines { display: none; }
+.pd-dashboard .pd-cover-icon { width: 64px; height: 64px; border: 1px solid currentColor; border-radius: 50%; background: transparent; box-shadow: none; }
+.pd-dashboard .pd-cover-icon svg { width: 30px; height: 30px; }
+.pd-dashboard .pd-cover-type { font-size: 11px; bottom: 16px; left: 18px; }
+.pd-dashboard .pd-project-info { padding: 18px 16px 12px; gap: 8px; }
+.pd-dashboard .pd-project-title { font-size: 16px; white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+.pd-dashboard .pd-project-date { font-size: 11px; }
+.pd-dashboard .pd-project-footer { padding: 0 12px 8px; }
+.pd-dashboard .pd-status { background: #ffffff0d; color: #cbd0da; font-size: 11px; }
+.pd-dashboard .pd-status-ready { color: #a5dfbd; }
+.pd-dashboard .pd-status-in_progress { color: #f0d08f; }
+.pd-dashboard .pd-project-actions summary { width: 44px; height: 44px; background: #ffffff10; border-radius: 50%; color: white; }
+.pd-dashboard .pd-menu { background: #242630; border-color: #ffffff30; border-radius: 16px; }
+.pd-dashboard .pd-menu button { color: white; }
+.pd-dashboard .pd-menu button:hover { background: #ffffff12; }
+.pd-dashboard .pd-menu .pd-menu-danger { color: #ffafb5; }
+.pd-dashboard .pd-text-button { color: #93d5e1; }
+.pd-dashboard .pd-empty { min-height: 260px; }
+.pd-dashboard .pd-empty h3 { color: white; }
+.pd-dashboard .pd-empty-symbol { color: #93d5e1; background: #93d5e112; border-color: #93d5e133; }
+.pd-dashboard .pd-pagination { margin-top: auto; }
+.pd-dashboard[data-layout=list] .pd-project-grid { grid-template-columns: 1fr; }
+.pd-dashboard[data-layout=list] .pd-project-open { display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: center; }
+.pd-dashboard[data-layout=list] .pd-project-cover { border-radius: 24px 0 0 0; }
+.pd-dashboard .pd-dialog { --text-secondary: #b6bac4; background: #1c1e27; color: white; border-color: #ffffff30; border-radius: 24px; }
+.pd-dashboard .pd-title-field input { background: #04050f; color: white; }
+@media (max-width: 1279px) {
+  .pd-dashboard .pd-project-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 800px) {
+  .pd-dashboard { padding: 16px 24px 24px; gap: 24px; }
+  .pd-dashboard .pd-tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pd-dashboard .pd-search { width: 100%; order: 3; }
+  .pd-dashboard .pd-views { width: auto; order: 0; flex: 1; justify-content: space-between; gap: 10px; }
+}
+@media (max-width: 639px) {
+  .pd-dashboard { padding: 16px 16px 24px; gap: 24px; }
+  .pd-dashboard .pd-heading h1 { font-size: 22px; }
+  .pd-create-bar { padding-bottom: 20px; }
+  .pd-create-bar h2 { font-size: 16px; }
+  .pd-create-bar .pd-hero-buttons { margin-left: 0; width: 100%; }
+  .pd-dashboard .pd-tool { flex-direction: row; gap: 10px; align-items: center; padding: 12px; }
+  .pd-dashboard .pd-tool-title { font-size: 11px; margin: 0; }
+  .pd-dashboard .pd-tool-top { width: auto; }
+  .pd-dashboard .pd-tool-icon { width: 32px; height: 32px; }
+  .pd-dashboard .pd-tool-description, .pd-dashboard .pd-tool-title>svg { display: none; }
+  .pd-dashboard .pd-library-heading h2 { font-size: 26px; }
+  .pd-dashboard .pd-project-grid { grid-template-columns: 1fr; gap: 20px; }
+  .pd-dashboard .pd-filters { display: flex; }
+  .pd-dashboard .pd-filters label { flex: 1 1 100px; }
+  .pd-dashboard .pd-filters select { font-size: 11px; width: 100%; }
+  .pd-dashboard .pd-project-cover { aspect-ratio: 16 / 9; }
+  .pd-dashboard .pd-project-title { font-size: 18px; }
+  .pd-dashboard .pd-views button { font-size: 10px; }
+  .pd-layout-switch button { width: 38px; height: 38px; }
+  .pd-dashboard[data-layout=list] .pd-project-open { grid-template-columns: 90px minmax(0, 1fr); }
+  .pd-dashboard[data-layout=list] .pd-project-cover { aspect-ratio: 1; }
+  .pd-dashboard[data-layout=list] .pd-cover-type { display: none; }
+  .pd-dashboard[data-layout=list] .pd-project-title { font-size: 14px; }
+  .pd-dashboard[data-layout=list] .pd-cover-icon { width: 40px; height: 40px; }
+}

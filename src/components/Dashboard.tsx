@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { ProjectApiError, projectsApi, type ProjectAction, type ProjectListOptions } from '../lib/projects'
 import { apiErrorKey } from '../lib/apiError'
 import './ProjectDashboard.css'
+import { ArrowUpRight, CircleAlert, FolderOpen, LayoutGrid, List, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
+import './ClipmasterDashboard.css'
 
 interface DashboardProps {
   onCreate: (type: ProjectType) => void
@@ -32,6 +34,7 @@ export default function Dashboard({ onCreate, onOpenProject, locale }: Dashboard
   const { t } = useTranslation('projects')
   const [query, setQuery] = useState<ProjectListOptions>({ view: 'recent', search: '', sort: 'updated', direction: 'desc', page: 1, pageSize })
   const [search, setSearch] = useState('')
+  const [layout, setLayout] = useState<'grid' | 'list'>('grid')
   const [projects, setProjects] = useState<Project[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -203,18 +206,17 @@ export default function Dashboard({ onCreate, onOpenProject, locale }: Dashboard
   const dateFormatter = new Intl.DateTimeFormat(locale === 'my' ? 'my-MM' : 'en', { month: 'short', day: 'numeric', year: 'numeric' })
 
   return (
-    <div className="pd-dashboard" lang={locale}>
+    <div className="pd-dashboard" lang={locale} data-layout={layout}>
       <header className="pd-header">
         <p className="pd-breadcrumb">{t('projects:workspace')}<span aria-hidden="true">/</span><span>{t('projects:overview')}</span></p>
-        <div className="pd-heading"><div><h1>{t('projects:greeting')}</h1><p>{t('projects:subtitle')}</p></div><span className="pd-brand-mark" aria-hidden="true">D</span></div>
+        <div className="pd-heading"><div><h1>{t('projects:greeting')}</h1><p>{t('projects:subtitle')}</p></div></div>
       </header>
 
-      <section className="pd-hero" aria-labelledby="pd-hero-title">
+      <section className="pd-create-bar" aria-labelledby="pd-hero-title">
         <div className="pd-hero-copy"><p className="pd-eyebrow">{t('projects:eyebrow')}</p><h2 id="pd-hero-title">{t('projects:heroTitle')}</h2><p className="pd-hero-description">{t('projects:heroDescription')}</p>
-          <div className="pd-hero-buttons"><button data-tour="create" className="pd-button pd-primary" onClick={() => onCreate('movie_recap')}><span aria-hidden="true">+</span>{t('projects:create')}</button><button data-tour="editor" className="pd-button pd-secondary" onClick={() => onCreate('video_editor')}>{t('projects:openEditor')}<span aria-hidden="true">↗</span></button></div>
+          <div className="pd-hero-buttons"><button data-tour="create" className="pd-button pd-primary" onClick={() => onCreate('movie_recap')}><Plus size={18} aria-hidden="true" />{t('projects:create')}</button><button data-tour="editor" className="pd-button pd-secondary" onClick={() => onCreate('video_editor')}>{t('projects:openEditor')}<ArrowUpRight size={18} aria-hidden="true" /></button></div>
           <p data-tour="export" className="pd-export-note">{t('projects:exportTitle')} · {t('projects:exportBody')}</p>
         </div>
-        <div className="pd-hero-art" aria-hidden="true"><div className="pd-art-orbit" /><div className="pd-art-frame pd-art-frame-back" /><div className="pd-art-frame pd-art-frame-front"><svg viewBox="0 0 60 60" fill="none"><path d="m24 17 21 13-21 13V17Z" fill="currentColor" /></svg><span /><span /><span /></div><div className="pd-art-spark">✦</div></div>
       </section>
 
 
@@ -230,7 +232,7 @@ export default function Dashboard({ onCreate, onOpenProject, locale }: Dashboard
                 <span className="pd-tool-icon"><ToolIcon type={type} /></span>
                 <span className="pd-tool-number" aria-hidden="true">0{index + 1}</span>
               </span>
-              <span className="pd-tool-title">{t(`projects:types.${type}`)}<span aria-hidden="true">↗</span></span>
+              <span className="pd-tool-title">{t(`projects:types.${type}`)}<ArrowUpRight size={16} aria-hidden="true" /></span>
               <span className="pd-tool-description">{t(`projects:typeDescriptions.${type}`)}</span>
             </button>
           ))}
@@ -240,6 +242,10 @@ export default function Dashboard({ onCreate, onOpenProject, locale }: Dashboard
       <section data-tour="projects" className="pd-library" aria-labelledby="pd-projects-title">
         <div className="pd-section-heading pd-library-heading"><h2 id="pd-projects-title" tabIndex={-1} ref={headingRef}>{t('projects:projects')}</h2><button className="pd-icon-button" aria-label={t('projects:refresh')} title={t('projects:refresh')} disabled={loading || Boolean(busy)} onClick={() => { setActionError(null); setRefresh((current) => current + 1) }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" /><path d="M6 7a7 7 0 0 1 12-1l2 6M4 12l2 6a7 7 0 0 0 12-1" /></svg></button></div>
         <div className="pd-library-toolbar">
+          <div className="pd-layout-switch" role="group" aria-label={t('projects:layout')}>
+            <button aria-label={t('projects:gridView')} title={t('projects:gridView')} aria-pressed={layout === 'grid'} onClick={() => setLayout('grid')}><LayoutGrid size={20} aria-hidden="true" /></button>
+            <button aria-label={t('projects:listView')} title={t('projects:listView')} aria-pressed={layout === 'list'} onClick={() => setLayout('list')}><List size={20} aria-hidden="true" /></button>
+          </div>
           <nav className="pd-views" aria-label={t('projects:projectLibrary')}>
             {views.map((view) => (
               <button
@@ -297,14 +303,14 @@ export default function Dashboard({ onCreate, onOpenProject, locale }: Dashboard
             <div className="pd-loading" role="status"><span className="pd-spinner" aria-hidden="true" />{t('projects:loading')}</div>
           ) : loadError ? (
             <div className="pd-empty" role="alert">
-              <span className="pd-empty-symbol" aria-hidden="true">!</span>
+              <span className="pd-empty-symbol"><CircleAlert size={24} aria-hidden="true" /></span>
               <h3>{t('projects:loadError')}</h3>
               <p>{errorMessage(loadError, t('projects:loadError'))}</p>
               <button className="pd-button pd-primary" onClick={() => setRefresh((current) => current + 1)}>{t('projects:retry')}</button>
             </div>
           ) : projects.length === 0 ? (
             <div className="pd-empty">
-              <span className="pd-empty-symbol" aria-hidden="true">{activeView === 'trash' ? '↶' : '+'}</span>
+              <span className="pd-empty-symbol">{activeView === 'trash' ? <Trash2 size={24} aria-hidden="true" /> : <FolderOpen size={24} aria-hidden="true" />}</span>
               <h3>{emptyTitle}</h3>
               <p>{emptyDescription}</p>
               {filtered ? (
@@ -327,7 +333,7 @@ export default function Dashboard({ onCreate, onOpenProject, locale }: Dashboard
                       <div className="pd-cover-lines" aria-hidden="true" />
                       <span className="pd-cover-icon"><ToolIcon type={project.type} /></span>
                       <span className="pd-cover-type">{t(`projects:types.${project.type}`)}</span>
-                      <span className="pd-cover-arrow" aria-hidden="true">↗</span>
+                      <span className="pd-cover-arrow"><ArrowUpRight size={18} aria-hidden="true" /></span>
                     </div>
                     <div className="pd-project-info">
                       <span className="pd-project-title" title={project.title}>{project.title}</span>
@@ -355,7 +361,7 @@ export default function Dashboard({ onCreate, onOpenProject, locale }: Dashboard
                           menu.open = true
                           menu.querySelector('button')?.focus()
                         }}
-                      ><span aria-hidden="true">•••</span></summary>
+                      ><MoreHorizontal size={20} aria-hidden="true" /></summary>
                       <div className="pd-menu" onKeyDown={menuKeys}>
                         {(project.deletedAt ? ['restore'] as const : ['rename', 'duplicate', ...(project.archivedAt ? ['unarchive'] as const : ['archive'] as const), 'delete'] as const).map((action) => (
                           <button

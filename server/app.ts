@@ -17,6 +17,7 @@ import { registerTranscriptionRoutes } from './transcription/routes.js'
 import { registerTranslationRoutes } from './translation/routes.js'
 import { registerRecapRoutes } from './recap/routes.js'
 import { registerVoiceRoutes } from './voice/routes.js'
+import { registerRenderRoutes } from './render/routes.js'
 export async function buildServer(): Promise<FastifyInstance> {
   const app = Fastify({ logger: config.NODE_ENV !== 'test', trustProxy: config.TRUST_PROXY, bodyLimit: 64 * 1024 })
   await app.register(helmet, { contentSecurityPolicy: false })
@@ -45,6 +46,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   await app.register(registerTranslationRoutes)
   await app.register(registerRecapRoutes)
   await app.register(registerVoiceRoutes)
+  await app.register(registerRenderRoutes)
   return app
 }
 

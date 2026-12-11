@@ -1,12 +1,25 @@
 # Cap & Dub Remotion Architecture
 
+## Implemented Phase 5 contract (2026-12-10)
+
+The sections below originally described a broader blueprint. The delivered implementation is intentionally narrower and takes precedence where paths or behavior differ:
+
+- `shared/composition.ts` defines strict `phase5-v1` documents: contiguous video clips, contain/cover fit, source start frames, measured voice version, independent original/narration volumes, ordered non-overlapping captions, four 720p/1080p presets, 30 FPS H.264/AAC MP4. Maximum timeline is 108,000 frames (one hour), 200 clips and 1,000 caption cues.
+- `packages/video-composition/src/Composition.tsx` is the shared composition. `src/components/CompositionPlayer.tsx` uses it in Remotion Player; `packages/video-composition/src/index.tsx` registers the same component for server rendering. Player code is loaded lazily.
+- `server/render/service.ts` saves immutable composition revisions with source key/ETag/size/checksum snapshots. Preview and rendering use that saved snapshot. Unsaved edits must be saved before export; the preview explicitly identifies its saved revision.
+- `server/render/engine.ts` copies pinned private inputs into a per-attempt workspace, checks their bytes, serves only those paths and packaged fonts through a temporary loopback HTTP server, renders, probes and uploads. Original media checksums are base64 MD5; voice artifact checksums are hexadecimal SHA-256. Video URLs are resolved by the server and cannot be supplied in a composition document.
+- Both Myanmar and Latin Padauk 400 WOFF2 subsets are loaded with an explicit Remotion font-load gate. The output manifest records both SHA-256 checksums. The package's SIL OFL licenses remain in `node_modules/@fontsource/padauk/LICENSE` and must accompany redistribution.
+- `server/render/worker.ts` and `cleanup.ts` manage durable execution, fenced quota publication and orphan cleanup. Completed output stays retained while its project exists, including restorable trash. Hard-removed project/job outputs are deleted asynchronously and their charged bytes are released.
+
+See `PHASE_5F_REPORT.md` for executed results and `RENDER_WORKER.md` for deployment prerequisites and limitations. Automatic cuts, transitions, graphics, ducking, proxies for composition preview and an arbitrary multi-layer editor are not implemented by Phase 5.
+
 ## Boundary
 
 React owns the SaaS workspace: navigation, forms, project state, localization, auth, uploads, job status, editor controls, and responsive layout. Remotion owns deterministic, frame-based video compositions that can be previewed and rendered from the same serializable input.
 
 Do not use Remotion as the general application animation system. Use CSS transitions for simple UI state changes and Motion only where interaction choreography or layout animation needs it. Use Remotion for video frames, captions, transitions, timed overlays, audio/video layers, and renderable motion graphics.
 
-## Package layout
+## Original package-layout blueprint
 
 ```text
 packages/video-composition/
@@ -90,4 +103,4 @@ CSS handles hover, focus, opacity, color, and small panel transitions. Motion ma
 - A render is reproducible from the pinned composition and artifact manifest.
 - Burmese and English text render identically enough across preview and output for the agreed visual tolerance.
 - Application UI remains usable if Player code fails to load, with a localized fallback and preserved draft.
-- No Remotion dependency is added until the composition schema and render boundary are approved.
+- Remotion was added under the explicit Phase 5A–5F authorization; all four Remotion packages are pinned to the same version, 4.0.549.

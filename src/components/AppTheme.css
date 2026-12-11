@@ -1,0 +1,95 @@
+/* Authenticated surfaces share the Clipmaster palette on every route. */
+.capdub-shell, .tour-dialog, .tour-load-error {
+  --surface: #04050f;
+  --surface-raised: #151721;
+  --surface-muted: #20222b;
+  --text-primary: #fff;
+  --text-secondary: #b6bac4;
+  --border: #ffffff24;
+  --accent: #93d5e1;
+  --accent-strong: #93d5e1;
+  --accent-soft: #93d5e118;
+  --danger: #ffafb5;
+  --color-error: #ffafb5;
+  --color-success: #a5dfbd;
+  --color-warning: #f0d08f;
+  --danger-soft: #ffafb512;
+  --warning-soft: #f0d08f12;
+  --font-body: 'Montserrat', Padauk, sans-serif;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  color-scheme: dark;
+}
+.capdub-shell { background: var(--surface); }
+html:lang(my) :is(.capdub-shell, .tour-dialog, .tour-load-error) { --font-body: Padauk, 'Montserrat', sans-serif; }
+.tour-dialog .tour-language button[aria-pressed=true], .tour-controls .project-primary { background: var(--accent); border-color: var(--accent); color: #142d38; }
+.tour-popover .project-secondary, .tour-load-error .project-secondary { background: var(--surface-muted); }
+.tour-controls :is(.project-primary, .project-secondary) { border-radius: 24px; }
+.capdub-shell .app-sidebar { background: #0d0f18; padding: 28px 16px; }
+.capdub-shell .sidebar-brand { margin-bottom: 18px; }
+.capdub-shell .capdub-brand-mark { display: grid; place-items: center; flex: 0 0 auto; border: 1px solid #93d5e155; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.capdub-shell .app-sidebar nav button.is-active { background: #ffffff15; color: var(--accent); box-shadow: inset 3px 0 var(--accent); }
+.capdub-shell .app-sidebar button { border-radius: 8px; }
+.capdub-shell .app-sidebar button svg { flex-shrink: 0; }
+.capdub-shell .app-topbar { min-height: 80px; border-bottom: 0; padding: 16px 32px; }
+.capdub-shell .language-switch { background: #ffffff0d; border-radius: 24px; }
+.capdub-shell .language-switch button { border-radius: 24px; }
+.capdub-shell .language-switch button[aria-pressed=true] { background: var(--accent); }
+.capdub-shell :is(button, a, input, select, textarea, summary):focus-visible { outline-color: var(--accent); }
+.capdub-shell :is(input, textarea)::placeholder { color: #8e95a5; opacity: 1; }
+.capdub-shell :is(input[type=checkbox], input[type=range], progress) { accent-color: var(--accent); }
+.capdub-shell :is(.ui-button, .project-primary, .project-secondary, .media-button, .transcript-studio__button) { border-radius: 24px; }
+.capdub-shell :is(.ui-button-primary, .project-primary, .transcript-studio__button--primary) { background: var(--accent); border-color: var(--accent); color: #142d38; }
+.capdub-shell :is(.ui-button-primary, .project-primary, .transcript-studio__button--primary):hover:not(:disabled) { background: #c5edf3; border-color: #c5edf3; }
+.capdub-shell :is(.ui-button-secondary, .project-secondary, .media-button, .transcript-studio__button) { background: var(--surface-raised); }
+.capdub-shell :is(.ui-button-secondary, .project-secondary):hover:not(:disabled) { background: var(--surface-muted); }
+.capdub-shell .transcript-studio__button--primary { background: var(--accent); }
+.capdub-shell .ui-notice-error { color: var(--danger); background: var(--danger-soft); }
+.capdub-shell :is(.ui-dialog, .workspace-history) { background: var(--surface-raised); border-radius: 24px; margin: auto; }
+.capdub-shell :is(.ui-dialog, .workspace-history)::backdrop { background: #04050fcc; backdrop-filter: blur(6px); }
+.capdub-shell .media-preview-surface { background: #080a12; }
+.capdub-shell :is(.workspace-panel, .transcript-studio, .media-card, .media-upload-row, .processing-center-list>li) { background: var(--surface-raised); }
+.capdub-shell .processing-center-state.is-failed { background: var(--danger-soft); color: var(--danger); }
+.capdub-shell .transcript-studio__error { background: var(--danger-soft); }
+.capdub-shell .pipeline-start select { color: var(--text-primary); }
+.capdub-shell .workspace-root { flex: 1; overflow: hidden; }
+.capdub-shell .workspace-status-toolbar { background: #0d0f18; color: var(--text-secondary); }
+.capdub-shell .workspace-status-toolbar [role=status] { color: var(--accent); }
+.capdub-shell .workspace-muted { color: var(--text-secondary); }
+.capdub-shell .workspace-error { color: var(--danger); background: var(--danger-soft); border-radius: 10px; }
+.capdub-shell .workspace-notice { background: var(--accent-soft); border-radius: 10px; }
+.capdub-shell .workspace-warning { color: var(--color-warning); background: var(--warning-soft); border-radius: 10px; }
+.capdub-shell .workspace-card { border: 1px solid var(--border); background: var(--surface-raised); border-radius: 20px; }
+.capdub-shell .workspace-wizard { max-width: 1240px; width: 100%; margin: 0 auto; }
+.capdub-shell .wizard-steps { gap: 8px; }
+.capdub-shell .wizard-steps button { border: 1px solid var(--border); background: var(--surface-raised); color: var(--text-secondary); }
+.capdub-shell .wizard-steps button[aria-current=step] { background: var(--accent); color: #142d38; border-color: var(--accent); font-weight: 700; }
+.capdub-shell .wizard-choice { border: 1px solid var(--border); background: var(--surface-raised); }
+.capdub-shell .wizard-choice[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.capdub-shell .workspace-textarea { background: var(--surface-raised); color: var(--text-primary); border-color: var(--border); }
+.capdub-shell .workspace-wizard .media-library { height: auto; }
+.capdub-shell .workspace-panel-tabs button[aria-pressed=true] { color: var(--accent); }
+.capdub-shell [data-testid=transcript-source-version] { min-height: 44px; max-width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-raised); }
+.capdub-shell :is(.translation-panel, .recap-panel, .dubbing-panel) { background: var(--surface-raised); color: var(--text-primary); border-color: var(--border); border-radius: 24px; }
+.capdub-shell :is(.translation-panel, .recap-panel, .dubbing-panel) :is(select, input:not([type=checkbox]), textarea) { min-height: 44px; background: var(--surface); color: var(--text-primary); border-color: var(--border); border-radius: 10px; }
+.capdub-shell :is(.translation-create, .recap-consent, .voice-consent, .voice-preview, .voice-timeline) { background: var(--accent-soft); border-color: var(--border); }
+.capdub-shell :is(.translation-consent, .translation-segment, .recap-line, .voice-line) { border-color: var(--border); }
+.capdub-shell :is(.translation-output textarea[readonly], .recap-panel textarea[readonly], .voice-badge) { background: var(--surface-muted); }
+.capdub-shell :is(.recap-badge, .voice-synthetic) { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
+.capdub-shell :is(.translation-error, .recap-panel [role=alert], .dubbing-panel [role=alert]) { color: var(--danger); }
+.capdub-shell :is(.translation-muted, .translation-timing, .translation-mobile-label) { color: var(--text-secondary); }
+.capdub-shell :is(.translation-error, .dubbing-panel [role=alert]) { background: var(--danger-soft); }
+.capdub-shell :is(.translation-history-note, .voice-overflow, .ai-admin-warning) { color: var(--color-warning); background: var(--warning-soft); }
+.capdub-shell .ai-admin-health.is-healthy { color: var(--color-success); background: #a5dfbd12; }
+.capdub-shell .ai-admin-health.is-degraded { color: var(--color-warning); background: var(--warning-soft); }
+.capdub-shell .ai-admin-health.is-unhealthy { color: var(--danger); background: var(--danger-soft); }
+@media (max-width: 639px) {
+  .capdub-shell .app-topbar { padding: 12px 16px; min-height: 72px; }
+  .capdub-shell .app-topbar>.ui-button { font-size: 10px; }
+  .capdub-shell .bottom-navigation { background: #22242deb; backdrop-filter: blur(24px); border: 0; border-radius: 32px 32px 0 0; padding: 8px 8px max(8px, env(safe-area-inset-bottom)); }
+  .capdub-shell .bottom-navigation button { color: var(--text-secondary); }
+  .capdub-shell .bottom-nav-label { display: none; }
+  .capdub-shell .bottom-navigation [data-nav=create] { border: 3px solid var(--accent); border-radius: 50%; color: var(--accent); width: 50px; height: 50px; min-height: 50px; justify-self: center; }
+  .capdub-shell .bottom-navigation [aria-current=page] { color: var(--accent); background: var(--accent-soft); }
+  .capdub-shell .workspace-wizard h1 { font-size: 24px; }
+}

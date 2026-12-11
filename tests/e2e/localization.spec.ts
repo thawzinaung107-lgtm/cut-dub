@@ -70,7 +70,7 @@ test('public bilingual home, local fonts, Unicode wrapping and reduced motion', 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await capture(page, `${info.project.name}-home-my`)
   await page.getByRole('button', { name: 'EN', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Your story. Beautifully told.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Create a project', exact: true })).toBeVisible()
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await capture(page, `${info.project.name}-home-en`)

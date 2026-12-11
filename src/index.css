@@ -1,5 +1,11 @@
 @import "tailwindcss";
 @import "./design-tokens.css";
+@import '@fontsource/plus-jakarta-sans/latin-400.css';
+@import '@fontsource/plus-jakarta-sans/latin-700.css';
+@import '@fontsource/montserrat/latin-400.css';
+@import '@fontsource/montserrat/latin-600.css';
+@import '@fontsource/padauk/myanmar-400.css';
+@import '@fontsource/padauk/myanmar-700.css';
 
 @theme { --font-sans:var(--font-body); --color-skybrand:#55cff7; --color-tint:#e9f9ff; --color-ink:#111111; --color-mute:#525b65; }
 *{box-sizing:border-box}html,body,#root{height:100%;margin:0}body{font-family:var(--font-body);font-size:var(--text-sm);line-height:var(--line-body);background:var(--surface);color:var(--text-primary);-webkit-font-smoothing:antialiased}button,input,textarea,select{font:inherit}button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}button{cursor:pointer}button:disabled{cursor:not-allowed}a{color:inherit}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #147a9c;outline-offset:3px}button:disabled{opacity:.55}button,summary{touch-action:manipulation}img{max-width:100%}
