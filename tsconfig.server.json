@@ -12,5 +12,5 @@
     "esModuleInterop": true,
     "types": ["node"]
   },
-  "include": ["server/**/*.ts", "db/**/*.ts", "scripts/processing-review-fixture.ts", "drizzle.config.ts"]
+  "include": ["server/**/*.ts", "db/**/*.ts", "scripts/processing-review-fixture.ts", "scripts/run-worker.ts", "drizzle.config.ts"]
 }

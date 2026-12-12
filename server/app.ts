@@ -18,12 +18,16 @@ import { registerTranslationRoutes } from './translation/routes.js'
 import { registerRecapRoutes } from './recap/routes.js'
 import { registerVoiceRoutes } from './voice/routes.js'
 import { registerRenderRoutes } from './render/routes.js'
+import { registerFrontend } from './frontend.js'
 export async function buildServer(): Promise<FastifyInstance> {
   const app = Fastify({ logger: config.NODE_ENV !== 'test', trustProxy: config.TRUST_PROXY, bodyLimit: 64 * 1024 })
   await app.register(helmet, { contentSecurityPolicy: false })
   await app.register(cors, { origin: config.FRONTEND_ORIGIN, credentials: true })
   await app.register(cookie)
-  await app.register(rateLimit, { global: true, max: 120, timeWindow: '1 minute' })
+  await app.register(rateLimit, {
+    global: true, max: 120, timeWindow: '1 minute',
+    allowList: (request) => !/^\/(api|health)(\/|$)/.test(request.url.split('?')[0]),
+  })
 
   app.get('/health/live', async () => ({ status: 'ok' }))
   app.get('/health/ready', async (_request, reply) => {
@@ -47,6 +51,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   await app.register(registerRecapRoutes)
   await app.register(registerVoiceRoutes)
   await app.register(registerRenderRoutes)
+  if (config.SERVE_FRONTEND) await registerFrontend(app, config.FRONTEND_DIST_DIR)
   return app
 }
 

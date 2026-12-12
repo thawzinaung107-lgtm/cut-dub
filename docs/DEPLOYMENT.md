@@ -1,5 +1,7 @@
 # Deployment and Local Development
 
+For the current live HTTPS setup, use [ONLINE_DEPLOYMENT.md](ONLINE_DEPLOYMENT.md) and `ops/production/`. The phase-specific instructions below are historical review records.
+
 Phase 2C checkpoint — 2026-11-27: this is local development and isolated review guidance, not authorization or evidence of a production rollout. Final review origin/API specifics and executed outcomes are maintained by the verification owner in `PHASE_2C_REPORT.md` and `PERFORMANCE_REPORT.md`.
 
 

@@ -1,0 +1,29 @@
+[Unit]
+Description=Cut Dub %i worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=capdub
+Group=capdub
+WorkingDirectory=/opt/capdub/current
+EnvironmentFile=/etc/capdub/app.env
+ExecStart=/usr/bin/node --import tsx scripts/run-worker.ts %i
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=90
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/capdub
+ReadWritePaths=/opt/capdub/current/var/voice-work
+MemoryMax=4G
+CPUQuota=200%
+TasksMax=512
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

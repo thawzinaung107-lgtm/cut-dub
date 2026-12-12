@@ -1,0 +1,26 @@
+[Unit]
+Description=Cut Dub web application and API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=capdub
+Group=capdub
+WorkingDirectory=/opt/capdub/current
+EnvironmentFile=/etc/capdub/app.env
+ExecStart=/usr/bin/node --import tsx server/index.ts
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=40
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=1G
+TasksMax=128
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

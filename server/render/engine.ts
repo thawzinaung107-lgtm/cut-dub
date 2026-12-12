@@ -60,7 +60,7 @@ export async function renderVideo(snapshot: RenderSnapshot, id: string, attempt:
     const origin = `http://127.0.0.1:${address.port}`, urls: Record<string,string> = {}
     snapshot.assets.forEach((a, i) => { urls[a.id] = `${origin}/input-${i}` })
     const inputProps: CompositionInput = { document: doc, urls, fontUrl: `${origin}/font.woff2`, latinFontUrl: `${origin}/latin-font.woff2` }
-    bundled ??= bundle({ entryPoint: resolve('packages/video-composition/src/index.tsx') }).catch(error => { bundled = undefined; throw error })
+    bundled ??= bundle({ entryPoint: resolve('packages/video-composition/src/index.tsx'), enableCaching: false }).catch(error => { bundled = undefined; throw error })
     const serveUrl = await bundled
     signal.throwIfAborted()
     const composition = await selectComposition({ serveUrl, id: 'FinalVideo', inputProps, timeoutInMilliseconds: 60000 })

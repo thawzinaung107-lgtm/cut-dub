@@ -1,0 +1,5 @@
+# Set the real hostname here and in /etc/capdub/app.env.
+cutdub.example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:3100
+}
